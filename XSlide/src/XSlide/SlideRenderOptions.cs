@@ -20,5 +20,12 @@ namespace XAll.XSlide
 
         /// <summary>渲染完成后是否删掉模板页本身，默认 true。</summary>
         public bool RemoveTemplateSlide { get; set; } = true;
+
+        /// <summary>
+        /// 表格每页最多几行；&gt;0 时启用「表格跨页续排」：
+        /// 找到页内含 {{List.X}} 的表格，按行数切块，每块克隆一页填一段，模板页删除。
+        /// 0（默认）= 不跨页，所有行挤在同一页。
+        /// </summary>
+        public int RowsPerSlide { get; set; }
     }
 }

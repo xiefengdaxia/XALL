@@ -71,7 +71,7 @@ namespace XAll.XSlide
                     if (!copy.ContainsKey(name)) copy[name] = entry.Value;
                 }
             }
-            else if (value != null)
+            else if (value != null && !(value is IEnumerable))
             {
                 foreach (var prop in value.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
                 {

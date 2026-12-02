@@ -68,6 +68,14 @@ namespace XAll.XSlide
                     for (var i = 0; i < slides.Count; i++)
                     {
                         if (repeatIndex > 0 && i == repeatIndex - 1) continue;
+
+                        var plan = TablePaginator.Plan(slides[i].Slide, resolver, options.RowsPerSlide);
+                        if (plan != null)
+                        {
+                            Paginate(presentationPart, slides[i], resolver, plan);
+                            continue;
+                        }
+
                         FillSlide(slides[i], resolver);
                     }
                 }
@@ -108,6 +116,41 @@ namespace XAll.XSlide
             }
 
             if (options.RemoveTemplateSlide) RemoveSlide(presentationPart, templatePart);
+        }
+
+        private static void Paginate(PresentationPart presentationPart, SlidePart templatePart,
+            ValueResolver resolver, TablePagePlan plan)
+        {
+            var templateId = FindSlideId(presentationPart, templatePart);
+            if (templateId == null) return;
+
+            var anchor = templateId;
+            var nextSlideId = SlideCloner.MaxSlideId(presentationPart) + 1;
+
+            foreach (var chunk in plan.Chunks)
+            {
+                var clone = SlideCloner.Clone(presentationPart, templatePart, ref nextSlideId, anchor);
+                var cloneId = FindSlideId(presentationPart, clone);
+                if (cloneId != null) anchor = cloneId;
+
+                FillSlide(clone, resolver.With(plan.ListKey, chunk));
+            }
+
+            RemoveSlide(presentationPart, templatePart);
+        }
+
+        private static SlideId FindSlideId(PresentationPart presentationPart, SlidePart slidePart)
+        {
+            var list = presentationPart.Presentation.SlideIdList;
+            if (list == null) return null;
+
+            var relationshipId = presentationPart.GetIdOfPart(slidePart);
+            foreach (var slideId in list.Elements<SlideId>())
+            {
+                if (slideId.RelationshipId != null && slideId.RelationshipId.Value == relationshipId)
+                    return slideId;
+            }
+            return null;
         }
 
         private static void RemoveSlide(PresentationPart presentationPart, SlidePart slidePart)

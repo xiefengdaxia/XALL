@@ -11,6 +11,12 @@ namespace XAll.XSlide
         public string Path { get; set; }
         public byte[] Bytes { get; set; }
 
+        /// <summary>可选：显式指定宽度（磅）。不填则用占位形状的宽度。</summary>
+        public double? Width { get; set; }
+
+        /// <summary>可选：显式指定高度（磅）。不填则用占位形状的高度。</summary>
+        public double? Height { get; set; }
+
         public XSlidePicture() { }
         public XSlidePicture(string path) { Path = path; }
         public XSlidePicture(byte[] bytes) { Bytes = bytes; }

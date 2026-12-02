@@ -34,7 +34,11 @@ try {
     New-Text $s1 "{{Title}}" 60 180 840 90 44 $true 0xFFFFFF
     New-Text $s1 "{{Subtitle}}" 60 290 780 50 20 $false 0xE5DCD6
     New-Text $s1 "生成日期：{{Date:yyyy年MM月dd日}}" 60 350 600 40 14 $false 0xEED7BD
-    New-Text $s1 "{{Photo}}" 700 340 220 160 12 $false 0xFFFFFF
+    $photo1 = New-Text $s1 "{{Photo}}" 700 340 220 147 12 $false 0xFFFFFF
+    $photo1.TextFrame.AutoSize = 0
+    $photo1.TextFrame.WordWrap = 0
+    $photo1.Width = 220
+    $photo1.Height = 147
 
     # 2. 表格
     $s2 = $pres.Slides.Add(2, 12)
@@ -60,7 +64,11 @@ try {
     $s3 = $pres.Slides.Add(3, 12)
     New-Text $s3 "{{Company}}" 40 30 600 50 28 $true 0x64381F
     New-Text $s3 "图片标签会把形状替换成同尺寸图片；换图片不用改版式。" 40 80 800 30 14 $false 0x595959
-    New-Text $s3 "{{Photo}}" 40 140 360 300 12 $false 0x808080
+    $photo2 = New-Text $s3 "{{Photo}}" 40 140 360 240 12 $false 0x808080
+    $photo2.TextFrame.AutoSize = 0
+    $photo2.TextFrame.WordWrap = 0
+    $photo2.Width = 360
+    $photo2.Height = 240
 
     # 4. 复制页模板
     $s4 = $pres.Slides.Add(4, 12)

@@ -73,6 +73,27 @@ SlideTemplate.SaveAsByTemplate("out.pptx", "template.pptx", new
 渲染时会复制该页 N 次、分别填充，然后删掉模板页本身（`RemoveTemplateSlide = false` 可保留）。
 列表元素是字典/POCO 时，字段也会平铺到根上，所以 `{{Name}}` 同样能用。
 
+## 表格跨页续排
+
+表格行数超过一页时，设置 `RowsPerSlide` 会自动按行数切块、每块克隆一页，页序插在原位置：
+
+```csharp
+var options = new SlideRenderOptions
+{
+    RowsPerSlide = 8   // 每页最多 8 行数据
+};
+
+SlideTemplate.SaveAsByTemplate("out.pptx", "template.pptx", new
+{
+    Items = rows   // 30 条 → 4 页（8/8/8/6）
+}, options);
+```
+
+- 表头：模板行**之前**的固定行会随页一起复制，所以每页都有表头；
+- 数据正好整除时不会多出空页；装得下（≤ `RowsPerSlide`）就保持一页；
+- 空列表保留一页（只有表头），不会把整页删掉；
+- 限制：**同一页只按第一张列表表格分页**，同页其他列表表格仍按整份数据填充。
+
 ## 数据值类型
 
 | 类型 | 行为 |
@@ -87,6 +108,10 @@ SlideTemplate.SaveAsByTemplate("out.pptx", "template.pptx", new
 
 - **不做版式计算**：只填充模板里已有的内容，不生成新图表/SmartArt/动画。
 - 图片替换要求该形状的文字**只有**一个 `{{...}}` 标签。
+- **图片占位必须用固定尺寸的形状**（右键「大小和位置」里把「缩放时自动调整」设为无，或直接画矩形）。
+  PowerPoint 的文本框默认「根据文字调整形状大小」，保存后高度会被压成一行文字的高度（约 22pt），
+  替换出来就是一条很扁的图。XSlide 检测到 `a:spAutoFit` 时会按图片比例还原高度，
+  但最稳的做法还是模板里把高度固定下来，或用 `XSlidePicture.Width / Height` 显式指定。
 - 表格行循环里，同一行最多识别两个不同前缀的列表（与 MiniWord 一致）。
 - 模板必须是 PowerPoint 正常保存的 pptx；测试项目里的最小模板只用于单元测试。
 - 复制幻灯片会带上图片关系；图表（chart part）暂不复制。

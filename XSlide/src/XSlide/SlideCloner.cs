@@ -11,7 +11,7 @@ namespace XAll.XSlide
     /// </summary>
     internal static class SlideCloner
     {
-        public static SlidePart Clone(PresentationPart presentationPart, SlidePart source, ref uint nextSlideId)
+        public static SlidePart Clone(PresentationPart presentationPart, SlidePart source, ref uint nextSlideId, SlideId insertAfter = null)
         {
             if (presentationPart == null) throw new ArgumentNullException("presentationPart");
             if (source == null || source.Slide == null) throw new ArgumentNullException("source");
@@ -56,11 +56,18 @@ namespace XAll.XSlide
                 presentationPart.Presentation.Append(slideIdList);
             }
 
-            slideIdList.Append(new SlideId
+            var created = new SlideId
             {
                 Id = nextSlideId++,
                 RelationshipId = presentationPart.GetIdOfPart(newPart)
-            });
+            };
+            slideIdList.Append(created);
+
+            if (insertAfter != null)
+            {
+                slideIdList.RemoveChild(created);
+                insertAfter.InsertAfterSelf(created);
+            }
 
             return newPart;
         }

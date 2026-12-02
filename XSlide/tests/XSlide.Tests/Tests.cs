@@ -181,4 +181,107 @@ namespace XSlide.Tests
             }
         }
     }
+
+    internal static class PaginationTests
+    {
+        private static List<object> Items(int count)
+        {
+            var list = new List<object>();
+            for (var i = 1; i <= count; i++)
+            {
+                list.Add(new Dictionary<string, object> { { "Name", "N" + i }, { "Qty", i } });
+            }
+            return list;
+        }
+
+        private static byte[] Template()
+        {
+            return PptxBuilder.Build(
+                tree => PptxBuilder.Text(tree, 2, "封面"),
+                tree => PptxBuilder.Table(tree, 2,
+                    new[] { "名称", "数量" },
+                    new[] { "{{Items.Name}}", "{{Items.Qty}}" }));
+        }
+
+        public static void SplitsRowsAcrossSlides()
+        {
+            var output = SlideTemplate.Render(
+                Template(),
+                new Dictionary<string, object> { { "Items", Items(7) } },
+                new SlideRenderOptions { RowsPerSlide = 3 });
+
+            Check.Equal(4, PptxReader.SlideCount(output), "页数不对（封面 + 3 页数据）");
+            Check.Equal(4, PptxReader.TableCells(output, 1).Count, "第 1 页应为表头 + 3 行");
+            Check.Equal(4, PptxReader.TableCells(output, 2).Count, "第 2 页应为表头 + 3 行");
+            Check.Equal(2, PptxReader.TableCells(output, 3).Count, "第 3 页应为表头 + 1 行");
+            Check.Equal("N7", PptxReader.TableCells(output, 3)[1][0], "最后一页数据不对");
+        }
+
+        public static void RepeatsHeaderOnEveryPage()
+        {
+            var output = SlideTemplate.Render(
+                Template(),
+                new Dictionary<string, object> { { "Items", Items(5) } },
+                new SlideRenderOptions { RowsPerSlide = 2 });
+
+            Check.Equal(4, PptxReader.SlideCount(output), "页数不对（封面 + 3 页）");
+            Check.Equal("名称", PptxReader.TableCells(output, 1)[0][0], "第 1 页表头丢了");
+            Check.Equal("名称", PptxReader.TableCells(output, 2)[0][0], "第 2 页表头丢了");
+            Check.Equal("名称", PptxReader.TableCells(output, 3)[0][0], "第 3 页表头丢了");
+        }
+
+        public static void InsertsPagesInPlace()
+        {
+            var template = PptxBuilder.Build(
+                tree => PptxBuilder.Text(tree, 2, "前"),
+                tree => PptxBuilder.Table(tree, 2,
+                    new[] { "名称", "数量" },
+                    new[] { "{{Items.Name}}", "{{Items.Qty}}" }),
+                tree => PptxBuilder.Text(tree, 2, "后"));
+
+            var output = SlideTemplate.Render(
+                template,
+                new Dictionary<string, object> { { "Items", Items(4) } },
+                new SlideRenderOptions { RowsPerSlide = 3 });
+
+            Check.Equal(4, PptxReader.SlideCount(output), "页数不对（前 + 2 页 + 后）");
+            Check.Contains(PptxReader.SlideText(output, 0), "前", "首页顺序不对");
+            Check.Contains(PptxReader.SlideText(output, 3), "后", "尾页顺序不对");
+            Check.Equal("N4", PptxReader.TableCells(output, 2)[1][0], "第二页数据不对");
+        }
+
+        public static void ExactMultipleHasNoEmptyPage()
+        {
+            var output = SlideTemplate.Render(
+                Template(),
+                new Dictionary<string, object> { { "Items", Items(6) } },
+                new SlideRenderOptions { RowsPerSlide = 3 });
+
+            Check.Equal(3, PptxReader.SlideCount(output), "6 条 / 每页 3 条应该正好 2 页数据");
+            Check.Equal(4, PptxReader.TableCells(output, 2).Count, "最后一页应为表头 + 3 行");
+            Check.Equal("N6", PptxReader.TableCells(output, 2)[3][0], "最后一页最后一行不对");
+        }
+
+        public static void FitsOnOnePageWhenBelowLimit()
+        {
+            var output = SlideTemplate.Render(
+                Template(),
+                new Dictionary<string, object> { { "Items", Items(2) } },
+                new SlideRenderOptions { RowsPerSlide = 3 });
+
+            Check.Equal(2, PptxReader.SlideCount(output), "装得下就不应该分页");
+            Check.Equal(3, PptxReader.TableCells(output, 1).Count, "应为表头 + 2 行");
+        }
+
+        public static void EmptyListKeepsHeaderOnly()
+        {
+            var output = SlideTemplate.Render(
+                Template(),
+                new Dictionary<string, object> { { "Items", Items(0) } },
+                new SlideRenderOptions { RowsPerSlide = 3 });
+
+            Check.Equal(2, PptxReader.SlideCount(output), "空数据应保留一页");
+            Check.Equal(1, PptxReader.TableCells(output, 1).Count, "空数据只应留下表头");
+        }
+    }
 }

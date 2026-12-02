@@ -21,6 +21,12 @@ namespace XSlide.Tests
             tests.Add(new KeyValuePair<string, Action>("图片：替换占位形状", PictureTests.ReplacesTextBoxWithPicture));
             tests.Add(new KeyValuePair<string, Action>("幻灯片：按数据复制页", SlideTests.RepeatsSlide));
             tests.Add(new KeyValuePair<string, Action>("文件：SaveAsByTemplate", FileTests.SavesToFile));
+            tests.Add(new KeyValuePair<string, Action>("分页：表格按行数跨页", PaginationTests.SplitsRowsAcrossSlides));
+            tests.Add(new KeyValuePair<string, Action>("分页：每页重复表头", PaginationTests.RepeatsHeaderOnEveryPage));
+            tests.Add(new KeyValuePair<string, Action>("分页：插在原位置", PaginationTests.InsertsPagesInPlace));
+            tests.Add(new KeyValuePair<string, Action>("分页：整除不多出空页", PaginationTests.ExactMultipleHasNoEmptyPage));
+            tests.Add(new KeyValuePair<string, Action>("分页：装得下就不分", PaginationTests.FitsOnOnePageWhenBelowLimit));
+            tests.Add(new KeyValuePair<string, Action>("分页：空数据留表头", PaginationTests.EmptyListKeepsHeaderOnly));
 
             var failed = 0;
             foreach (var test in tests)
