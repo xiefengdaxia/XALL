@@ -208,6 +208,64 @@ namespace XSlide.Tests
             }
         }
 
+        public static List<string> HyperlinkTargets(byte[] pptx, int slideIndex)
+        {
+            var targets = new List<string>();
+            using (var stream = new MemoryStream(pptx))
+            using (var document = PresentationDocument.Open(stream, false))
+            {
+                var part = OrderedSlides(document)[slideIndex];
+                foreach (var relationship in part.HyperlinkRelationships)
+                {
+                    targets.Add(relationship.Uri.ToString());
+                }
+            }
+            return targets;
+        }
+
+        public static int HyperlinkClickCount(byte[] pptx, int slideIndex)
+        {
+            using (var stream = new MemoryStream(pptx))
+            using (var document = PresentationDocument.Open(stream, false))
+            {
+                return OrderedSlides(document)[slideIndex].Slide.Descendants<A.HyperlinkOnClick>().Count();
+            }
+        }
+
+        public static int AttachmentCount(byte[] pptx, int slideIndex)
+        {
+            using (var stream = new MemoryStream(pptx))
+            using (var document = PresentationDocument.Open(stream, false))
+            {
+                return OrderedSlides(document)[slideIndex].EmbeddedObjectParts.Count();
+            }
+        }
+
+        public static byte[] FirstAttachmentBytes(byte[] pptx, int slideIndex)
+        {
+            using (var stream = new MemoryStream(pptx))
+            using (var document = PresentationDocument.Open(stream, false))
+            {
+                var part = OrderedSlides(document)[slideIndex].EmbeddedObjectParts.First();
+                using (var data = part.GetStream())
+                using (var buffer = new MemoryStream())
+                {
+                    data.CopyTo(buffer);
+                    return buffer.ToArray();
+                }
+            }
+        }
+
+        public static int OleObjectCount(byte[] pptx, int slideIndex)
+        {
+            using (var stream = new MemoryStream(pptx))
+            using (var document = PresentationDocument.Open(stream, false))
+            {
+                return OrderedSlides(document)[slideIndex].Slide
+                    .Descendants<DocumentFormat.OpenXml.Presentation.OleObject>().Count();
+            }
+        }
+
         private static List<SlidePart> OrderedSlides(PresentationDocument document)
         {
             var result = new List<SlidePart>();

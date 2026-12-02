@@ -15,7 +15,7 @@ namespace XAll.XWord
     internal static class TableFiller
     {
         private static readonly Regex ListTag =
-            new Regex(@"\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\.([^{}]+?)\s*\}\}", RegexOptions.Compiled);
+            new Regex(@"\{\{\s*([^{}\s.]+)\.([^{}]+?)\s*\}\}", RegexOptions.Compiled);
 
         public static void Fill(OpenXmlElement root, ValueResolver resolver)
         {

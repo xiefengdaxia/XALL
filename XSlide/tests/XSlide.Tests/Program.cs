@@ -27,6 +27,9 @@ namespace XSlide.Tests
             tests.Add(new KeyValuePair<string, Action>("分页：整除不多出空页", PaginationTests.ExactMultipleHasNoEmptyPage));
             tests.Add(new KeyValuePair<string, Action>("分页：装得下就不分", PaginationTests.FitsOnOnePageWhenBelowLimit));
             tests.Add(new KeyValuePair<string, Action>("分页：空数据留表头", PaginationTests.EmptyListKeepsHeaderOnly));
+            tests.Add(new KeyValuePair<string, Action>("链接：文本 / 形状 / 表格单元格", HyperlinkTests.LinksTextShapeAndTableCell));
+            tests.Add(new KeyValuePair<string, Action>("链接：无效 URL 保留文字", HyperlinkTests.KeepsTextWhenUrlInvalid));
+            tests.Add(new KeyValuePair<string, Action>("附件：内嵌 OLE 包", AttachmentTests.EmbedsPackage));
 
             var failed = 0;
             foreach (var test in tests)

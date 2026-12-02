@@ -14,9 +14,9 @@ namespace XAll.XSlide
     internal static class TableFiller
     {
         private static readonly Regex ListTag =
-            new Regex(@"\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\.([^{}]+?)\s*\}\}", RegexOptions.Compiled);
+            new Regex(@"\{\{\s*([^{}\s.]+)\.([^{}]+?)\s*\}\}", RegexOptions.Compiled);
 
-        public static void Fill(P.Slide slide, ValueResolver resolver)
+        public static void Fill(P.Slide slide, ValueResolver resolver, HyperlinkContext links = null)
         {
             if (slide == null) return;
 
@@ -40,7 +40,7 @@ namespace XAll.XSlide
                     if (list == null)
                     {
                         // 单对象：直接按 Items.Prop 填充，不复制行
-                        FillRow(row, resolver.With(listKey, raw));
+                        FillRow(row, resolver.With(listKey, raw), links);
                         continue;
                     }
 
@@ -49,7 +49,7 @@ namespace XAll.XSlide
                     {
                         any = true;
                         var clone = (A.TableRow)row.CloneNode(true);
-                        FillRow(clone, resolver.With(listKey, item));
+                        FillRow(clone, resolver.With(listKey, item), links);
                         table.InsertBefore(clone, row);
                     }
 
@@ -59,11 +59,11 @@ namespace XAll.XSlide
             }
         }
 
-        private static void FillRow(A.TableRow row, ValueResolver resolver)
+        private static void FillRow(A.TableRow row, ValueResolver resolver, HyperlinkContext links)
         {
             foreach (var paragraph in row.Descendants<A.Paragraph>())
             {
-                TextFiller.Fill(paragraph, resolver);
+                TextFiller.Fill(paragraph, resolver, links);
             }
         }
 

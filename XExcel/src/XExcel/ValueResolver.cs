@@ -144,7 +144,7 @@ namespace XAll.XExcel
             key = (tag ?? string.Empty).Trim();
             format = null;
 
-            var colon = key.LastIndexOf(':');
+            var colon = key.IndexOf(':');
             if (colon > 0 && colon < key.Length - 1)
             {
                 format = key.Substring(colon + 1);

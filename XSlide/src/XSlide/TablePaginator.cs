@@ -22,7 +22,7 @@ namespace XAll.XSlide
     internal static class TablePaginator
     {
         private static readonly Regex ListTag =
-            new Regex(@"\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\.[^{}]*\}\}", RegexOptions.Compiled);
+            new Regex(@"\{\{\s*([^{}\s.]+)\.[^{}]*\}\}", RegexOptions.Compiled);
 
         public static TablePagePlan Plan(P.Slide slide, ValueResolver resolver, int rowsPerSlide)
         {

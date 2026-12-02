@@ -7,4 +7,4 @@ TestResults/
 *.userprefs
 
 # 示例生成物
-XSlide/samples/output/
+**/samples/output/

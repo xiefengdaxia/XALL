@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using XAll.XSlide;
 
 namespace XSlide.Tests
@@ -284,4 +285,96 @@ namespace XSlide.Tests
             Check.Equal(1, PptxReader.TableCells(output, 1).Count, "空数据只应留下表头");
         }
     }
+
+    internal static class HyperlinkTests
+    {
+        private static byte[] Template()
+        {
+            return PptxBuilder.Build(
+                tree =>
+                {
+                    PptxBuilder.Text(tree, 2, "前缀 ", "{{Link}}", " 后缀");
+                    PptxBuilder.Text(tree, 3, "{{Card}}");
+                },
+                tree => PptxBuilder.Table(tree, 2,
+                    new[] { "链接", "名称" },
+                    new[] { "{{Items.Link}}", "{{Items.Name}}" }));
+        }
+
+        private static Dictionary<string, object> Data()
+        {
+            return new Dictionary<string, object>
+            {
+                { "Link", new XSlideHyperlink("点我", "https://example.com/a?x=1") },
+                { "Card", new XSlideHyperlink("打开", "https://example.com/b") },
+                {
+                    "Items", new List<object>
+                    {
+                        new Dictionary<string, object>
+                        {
+                            { "Link", new XSlideHyperlink("表格链接", "https://example.com/c") },
+                            { "Name", "行1" }
+                        }
+                    }
+                }
+            };
+        }
+
+        public static void LinksTextShapeAndTableCell()
+        {
+            var output = SlideTemplate.Render(Template(), Data());
+
+            Check.Contains(PptxReader.SlideText(output, 0), "点我", "文本链接文字没替换");
+            Check.Contains(PptxReader.SlideText(output, 0), "打开", "形状链接文字没替换");
+            Check.True(PptxReader.HyperlinkTargets(output, 0).Contains("https://example.com/a?x=1"), "缺少文本链接关系");
+            Check.True(PptxReader.HyperlinkTargets(output, 0).Contains("https://example.com/b"), "缺少形状链接关系");
+            Check.True(PptxReader.HyperlinkClickCount(output, 0) >= 2, "hlinkClick 数量不对");
+
+            Check.Contains(PptxReader.SlideText(output, 1), "表格链接", "表格链接文字没替换");
+            Check.True(PptxReader.HyperlinkTargets(output, 1).Contains("https://example.com/c"), "表格链接关系缺失");
+        }
+
+        public static void KeepsTextWhenUrlInvalid()
+        {
+            var output = SlideTemplate.Render(
+                PptxBuilder.Build(tree => PptxBuilder.Text(tree, 2, "{{Link}}")),
+                new Dictionary<string, object>
+                {
+                    { "Link", new XSlideHyperlink("纯文字", "not a url") }
+                });
+
+            Check.Contains(PptxReader.SlideText(output, 0), "纯文字", "无效 URL 时应保留文字");
+            Check.Equal(0, PptxReader.HyperlinkTargets(output, 0).Count, "无效 URL 不应产生关系");
+        }
+    }
+
+    internal static class AttachmentTests
+    {
+        public static void EmbedsPackage()
+        {
+            var template = PptxBuilder.Build(tree => PptxBuilder.Text(tree, 2, "{{Attach}}"));
+            var payload = Encoding.UTF8.GetBytes("hello attachment");
+
+            var output = SlideTemplate.Render(template, new Dictionary<string, object>
+            {
+                { "Attach", new XSlideAttachment(payload, "note.zip") }
+            });
+
+            Check.Equal(1, PptxReader.AttachmentCount(output, 0), "没有生成 OLE 部件");
+            Check.Equal(2, PptxReader.OleObjectCount(output, 0), "p:oleObj 数量不对（Choice + Fallback 各一个）");
+
+            var bytes = PptxReader.FirstAttachmentBytes(output, 0);
+            Check.True(bytes.Length > 512, "复合文档太小");
+            Check.Equal((byte)0xD0, bytes[0], "CFB 签名不对");
+            Check.Equal((byte)0xCF, bytes[1], "CFB 签名不对");
+            Check.Equal((byte)0x11, bytes[2], "CFB 签名不对");
+            Check.Equal((byte)0xE0, bytes[3], "CFB 签名不对");
+
+            var names = Encoding.Unicode.GetString(bytes);
+            Check.Contains(names, "Ole10Native", "缺少 Ole10Native 流");
+            Check.Contains(names, "CompObj", "缺少 CompObj 流");
+            Check.NotContains(PptxReader.SlideText(output, 0), "{{", "残留模板标签");
+        }
+    }
 }
+

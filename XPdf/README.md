@@ -1,9 +1,11 @@
 # XPdf
 
-> 一个从零写的 .NET PDF 生成器，**零第三方依赖**。
-> 目标框架：`net452`（.NET Framework 4.5.2）与 `netstandard2.0`。
+> **Word 模板 → PDF**：先用 [XWord](../XWord/) 把数据填进 docx 模板，再交给 XPdf 排版成 PDF。
+> 不调用 Office、不依赖 iText/PDFSharp，PDF 对象与字体嵌入全部自己实现。
 
-不调用 Office、不依赖 iText/PDFSharp，自己写 PDF 对象、xref 和内容流；中文通过嵌入 TrueType 字体（Identity-H）实现。
+![示例](docs/images/report.png)
+
+目标框架：`net452`（.NET Framework 4.5.2）与 `netstandard2.0`。
 
 ## 安装
 
@@ -15,70 +17,57 @@ dotnet add package XPdf
 
 ```csharp
 using XAll.XPdf;
+using XAll.XWord;
 
-var doc = new PdfDocument();          // A4
-doc.Heading("季度经营报告", 1);
-doc.Paragraph("本季度营业收入同比增长 18.6%，其中华东区贡献最大。", 12);
+// 1. Word 模板 + 数据
+var docx = WordTemplate.Render(File.ReadAllBytes("template.docx"), new
+{
+    Title = "2026 年度服务报告",
+    Items = new[] { new { Name = "华东", Qty = 120 } }
+});
 
-doc.Table(
-    new[] { "区域", "收入", "同比" },
-    new[]
-    {
-        new[] { "华东", "1,234 万", "+18.6%" },
-        new[] { "华南", "987 万", "+9.1%" }
-    },
-    new[] { 150.0, 150.0, 150.0 });
-
-doc.Save("report.pdf");
+// 2. docx → pdf（中文要嵌入 TrueType）
+var font = TrueTypePdfFont.FromFile(@"C:\Windows\Fonts\simhei.ttf");
+var pdf = DocxToPdf.Convert(docx, font);
+File.WriteAllBytes("report.pdf", pdf);
 ```
 
-默认字体是 Helvetica（只支持西文）。**中文需要嵌入 TrueType**：
+## 支持的 docx 内容
 
-```csharp
-doc.Font = TrueTypePdfFont.FromFile(@"C:\Windows\Fonts\simhei.ttf");
-```
-
-## API
-
-| 成员 | 说明 |
+| 内容 | 说明 |
 |---|---|
-| `new PdfDocument()` / `new PdfDocument(w, h)` | A4 或自定义页面 |
-| `MarginLeft / Right / Top / Bottom` | 页边距，默认 56.7pt（2cm） |
-| `Font` | `StandardPdfFont`（默认）或 `TrueTypePdfFont` |
-| `AddPage()` | 手动换页 |
-| `Heading(text, level)` | 1/2/3 级标题 |
-| `Paragraph(text, size)` | 自动换行、自动分页 |
-| `WriteLine(text, size)` | 单行（不换行） |
-| `Space(h)` | 空白 |
-| `Table(headers, rows, widths)` | 表头 + 数据行，自动换行、分页 |
-| `Image(jpeg, w, h)` | 嵌入 JPEG（DCTDecode） |
-| `ToArray()` / `Save(path)` | 输出 |
-
-## 实现要点
-
-- PDF 1.4，对象表 + xref + trailer 全部手写（`PdfObjectWriter`）。
-- 字体：
-  - 标准 14 字体之一 Helvetica + WinAnsi（无需嵌入，体积小）；
-  - TrueType：解析 `cmap`（format 4/12）、`head`、`hhea`、`hmtx`、`maxp`，生成
-    Type0 / CIDFontType2 / FontDescriptor / FontFile2 / CIDToGIDMap / ToUnicode。
-- 文本用 `BT ... Tj ET`，位置用 `Tm`，换行在 C# 侧完成。
-- 表格用线段 + 文本网格，行高按单元格内容计算。
+| 段落 | 字号（`w:sz`）、对齐（左/中/右）、段后距、自动换行、分页 |
+| 标题样式 | `Heading1/2/3` 映射为 20/16/13pt |
+| 表格 | 表头 + 数据行，自动换行、跨页 |
+| 分页符 | `w:br w:type="page"` |
+| 中文 | 嵌入 TrueType（Identity-H + ToUnicode） |
 
 ## 已知限制
 
-- **不做字体子集化**：嵌入完整 TTF，中文字体会让 PDF 增大到字体文件大小（simhei 约 9MB）。需要小体积请后续加子集化。
-- 图片只支持 JPEG（PNG 需要额外解码，暂未实现）。
-- 不支持 PDF/A、加密、书签、超链接、旋转。
-- 标准字体只支持 WinAnsi（西文）；中文请务必设置 `TrueTypePdfFont`。
+- **图片、页眉页脚、项目符号、目录、脚注暂不渲染**。
+- 粗体/斜体目前按普通字重输出（字体不嵌入变体）。
+- 不做字体子集化，嵌入完整 TTF，中文 PDF 约 9MB；需要小体积请后续加子集化。
+- 复杂版式（文本框、浮动对象、分栏）不还原。
+
+底层 `PdfDocument` 仍保留（A4 画布、文本、表格、JPEG、页码），`DocxToPdf` 是在它之上的 docx 解析层。
+
+## 示例
+
+```powershell
+dotnet build XPdf.sln -v q
+& "samples\XPdf.Samples\bin\Debug\net452\XPdf.Samples.exe"
+```
+
+产物：`samples/output/template.docx`、`report.docx`、`report.pdf`。
 
 ## 测试
 
-```bash
+```powershell
 dotnet build XPdf.sln
 & "tests\XPdf.Tests\bin\Debug\net452\XPdf.Tests.exe"
 ```
 
-覆盖：PDF 头/对象/xref、自动换行与分页、表格、JPEG、中文 TTF 嵌入（`/Identity-H`、`/FontFile2`、`/ToUnicode`）。
+6 项：PDF 头/xref、换行分页、表格、JPEG、中文 TTF、docx→pdf。
 
 ## License
 

@@ -83,6 +83,11 @@ namespace XAll.XPdf
 
         public void Paragraph(string text, double fontSize, double lineHeightRatio)
         {
+            Paragraph(text, fontSize, lineHeightRatio, PdfTextAlignment.Left);
+        }
+
+        public void Paragraph(string text, double fontSize, double lineHeightRatio, PdfTextAlignment alignment)
+        {
             if (string.IsNullOrEmpty(text)) return;
 
             var leading = fontSize * lineHeightRatio;
@@ -97,7 +102,11 @@ namespace XAll.XPdf
                 foreach (var line in Wrap(raw, fontSize))
                 {
                     EnsureSpace(leading);
-                    DrawText(line, MarginLeft, _y, fontSize);
+                    var x = MarginLeft;
+                    var width = Font.Measure(line, fontSize);
+                    if (alignment == PdfTextAlignment.Center) x += (ContentWidth - width) / 2.0;
+                    else if (alignment == PdfTextAlignment.Right) x += ContentWidth - width;
+                    DrawText(line, x, _y, fontSize);
                     _y -= leading;
                 }
             }

@@ -7,6 +7,9 @@ using System.IO;
 using System.Text;
 using System.Threading;
 using XAll.XPdf;
+using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Wordprocessing;
 
 namespace XPdf.Tests
 {
@@ -22,7 +25,8 @@ namespace XPdf.Tests
                 new KeyValuePair<string, Action>("排版：长文本自动换行与分页", Wrapping),
                 new KeyValuePair<string, Action>("表格：表头 + 数据行", Tables),
                 new KeyValuePair<string, Action>("图片：JPEG 嵌入", Images),
-                new KeyValuePair<string, Action>("中文：嵌入 TrueType（Identity-H）", Chinese)
+                new KeyValuePair<string, Action>("中文：嵌入 TrueType（Identity-H）", Chinese),
+                new KeyValuePair<string, Action>("Word 模板：docx → pdf", DocxToPdfWorks)
             };
 
             var failed = 0;
@@ -136,6 +140,41 @@ namespace XPdf.Tests
             Check.True(bytes.Length > 100000, "嵌入了字体但文件太小，疑似没有写入");
         }
 
+        private static void DocxToPdfWorks()
+        {
+            var docx = BuildDocx("Quarterly Report");
+            var pdf = DocxToPdf.Convert(docx, new StandardPdfFont());
+            var text = Ascii(pdf);
+
+            Check.Contains(text, "%PDF-1.4", "缺少 PDF 头");
+            Check.Contains(text, "/Type /Page", "缺少页面对象");
+            Check.Contains(text, "(Quarterly Report)", "段落文字没有进入 PDF");
+
+            var simhei = @"C:\Windows\Fonts\simhei.ttf";
+            if (File.Exists(simhei))
+            {
+                var chinese = DocxToPdf.Convert(BuildDocx("季度报告"), TrueTypePdfFont.FromFile(simhei));
+                var chineseText = Ascii(chinese);
+                Check.Contains(chineseText, "/FontFile2", "中文转换没有嵌入字体");
+                Check.Contains(chineseText, "/Identity-H", "中文转换没有使用 Identity-H");
+            }
+        }
+
+        private static byte[] BuildDocx(string title)
+        {
+            var stream = new MemoryStream();
+            using (var document = WordprocessingDocument.Create(stream, WordprocessingDocumentType.Document))
+            {
+                var main = document.AddMainDocumentPart();
+                main.Document = new Document(new Body(
+                    new Paragraph(new Run(
+                        new RunProperties { FontSize = new FontSize { Val = "36" } },
+                        new Text(title) { Space = SpaceProcessingModeValues.Preserve })),
+                    new Paragraph(new Run(new Text("Body paragraph.")))));
+            }
+            return stream.ToArray();
+        }
+
         private static byte[] CreateJpeg()
         {
             using (var bitmap = new Bitmap(8, 8))
@@ -143,7 +182,7 @@ namespace XPdf.Tests
             {
                 using (var graphics = Graphics.FromImage(bitmap))
                 {
-                    graphics.Clear(Color.CornflowerBlue);
+                    graphics.Clear(System.Drawing.Color.CornflowerBlue);
                 }
                 bitmap.Save(stream, ImageFormat.Jpeg);
                 return stream.ToArray();
@@ -170,3 +209,4 @@ namespace XPdf.Tests
         }
     }
 }
+

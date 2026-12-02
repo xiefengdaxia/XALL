@@ -8,7 +8,7 @@ namespace XAll.XSlide
 {
     /// <summary>
     /// 段落文本填充：处理 PowerPoint 把 {{tag}} 拆到多个 run 的情况。
-    /// 只合并标签所在的 run，标签之外的格式保持原样。
+    /// 普通值只合并标签所在 run；值是 XSlideHyperlink 时重建段落并挂 a:hlinkClick。
     /// </summary>
     internal static class TextFiller
     {
@@ -16,12 +16,28 @@ namespace XAll.XSlide
 
         public static bool Fill(A.Paragraph paragraph, ValueResolver resolver)
         {
+            return Fill(paragraph, resolver, null);
+        }
+
+        public static bool Fill(A.Paragraph paragraph, ValueResolver resolver, HyperlinkContext links)
+        {
             if (paragraph == null || resolver == null) return false;
 
+            if (links != null && HasHyperlink(paragraph, resolver))
+            {
+                var rebuilt = Rebuild(paragraph, resolver, links);
+                if (rebuilt) return true;
+                // 段落里有换行/域等特殊节点时退回普通替换（链接降级为文字）
+            }
+
+            return FillPlain(paragraph, resolver);
+        }
+
+        /// <summary>原来的「只合并标签所在 run」算法，保留格式最完整。</summary>
+        private static bool FillPlain(A.Paragraph paragraph, ValueResolver resolver)
+        {
             var changed = false;
 
-            // 每次只替换「当前第一个标签」，替换后重新计算 run 布局；
-            // 这样同一 run 里的多个标签、跨 run 的标签都不会错位。
             for (var guard = 0; guard < 1000; guard++)
             {
                 List<A.Text> texts;
@@ -41,6 +57,131 @@ namespace XAll.XSlide
             }
 
             return changed;
+        }
+
+        private static bool HasHyperlink(A.Paragraph paragraph, ValueResolver resolver)
+        {
+            List<A.Text> texts;
+            List<int> starts;
+            string full;
+            if (!Layout(paragraph, out texts, out starts, out full)) return false;
+
+            foreach (Match match in TagRegex.Matches(full))
+            {
+                var key = match.Groups[1].Value;
+                string plain;
+                string format;
+                TagFormat.Split(key, out plain, out format);
+                var value = resolver.Resolve(plain) as XSlideHyperlink;
+                if (value != null && !string.IsNullOrEmpty(value.Url)) return true;
+            }
+            return false;
+        }
+
+        private static bool Rebuild(A.Paragraph paragraph, ValueResolver resolver, HyperlinkContext links)
+        {
+            // 段落里除了 pPr / run 还有 br、fld 等节点时不重建，避免丢内容
+            foreach (var child in paragraph.ChildElements)
+            {
+                if (child is A.Run || child is A.ParagraphProperties) continue;
+                return false;
+            }
+
+            List<A.Text> texts;
+            List<int> starts;
+            string full;
+            if (!Layout(paragraph, out texts, out starts, out full)) return false;
+
+            var runs = new List<A.Run>(paragraph.Elements<A.Run>());
+            if (runs.Count == 0) return false;
+
+            var segments = new List<Segment>();
+            var cursor = 0;
+
+            foreach (Match match in TagRegex.Matches(full))
+            {
+                if (match.Index > cursor)
+                {
+                    segments.Add(new Segment(full.Substring(cursor, match.Index - cursor), At(starts, match.Index)));
+                }
+
+                var key = match.Groups[1].Value;
+                string plain;
+                string format;
+                TagFormat.Split(key, out plain, out format);
+                var raw = resolver.Resolve(plain);
+                var link = raw as XSlideHyperlink;
+
+                if (link != null)
+                {
+                    var id = links.GetId(link.Url);
+                    if (id != null)
+                    {
+                        segments.Add(new Segment(link.Text ?? link.Url, At(starts, match.Index), link, id));
+                    }
+                    else
+                    {
+                        segments.Add(new Segment(link.Text ?? string.Empty, At(starts, match.Index)));
+                    }
+                }
+                else
+                {
+                    segments.Add(new Segment(TagFormat.Format(raw, format), At(starts, match.Index)));
+                }
+
+                cursor = match.Index + match.Length;
+            }
+
+            if (cursor < full.Length)
+            {
+                segments.Add(new Segment(full.Substring(cursor), At(starts, cursor)));
+            }
+
+            var first = runs[0];
+            var parent = first.Parent;
+            if (parent == null) return false;
+
+            foreach (var segment in segments)
+            {
+                if (string.IsNullOrEmpty(segment.Text)) continue;
+
+                var source = runs[Math.Min(segment.RunIndex, runs.Count - 1)];
+                var run = new A.Run();
+
+                if (source.RunProperties != null)
+                {
+                    run.Append(source.RunProperties.CloneNode(true));
+                }
+
+                if (segment.Link != null)
+                {
+                    if (run.RunProperties == null) run.Append(new A.RunProperties());
+                    var click = new A.HyperlinkOnClick { Id = segment.RelationshipId };
+                    if (!string.IsNullOrEmpty(segment.Link.Tooltip)) click.Tooltip = segment.Link.Tooltip;
+
+                    var extensionList = run.RunProperties.GetFirstChild<A.ExtensionList>();
+                    if (extensionList != null) run.RunProperties.InsertBefore(click, extensionList);
+                    else run.RunProperties.Append(click);
+                }
+
+                run.Append(new A.Text(segment.Text));
+                parent.InsertBefore(run, first);
+            }
+
+            foreach (var run in runs) run.Remove();
+            return true;
+        }
+
+        private static int At(List<int> starts, int position)
+        {
+            // starts[i] <= position 的最后一个
+            var index = 0;
+            for (var i = 0; i < starts.Count; i++)
+            {
+                if (starts[i] <= position) index = i;
+                else break;
+            }
+            return index;
         }
 
         private static bool Layout(A.Paragraph paragraph, out List<A.Text> texts, out List<int> starts, out string full)
@@ -108,6 +249,28 @@ namespace XAll.XSlide
                 if (position >= starts[i] && position < starts[i] + length) return i;
             }
             return -1;
+        }
+
+        private sealed class Segment
+        {
+            public readonly string Text;
+            public readonly int RunIndex;
+            public readonly XSlideHyperlink Link;
+            public readonly string RelationshipId;
+
+            public Segment(string text, int runIndex)
+            {
+                Text = text;
+                RunIndex = runIndex;
+            }
+
+            public Segment(string text, int runIndex, XSlideHyperlink link, string relationshipId)
+            {
+                Text = text;
+                RunIndex = runIndex;
+                Link = link;
+                RelationshipId = relationshipId;
+            }
         }
     }
 }

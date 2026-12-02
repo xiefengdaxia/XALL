@@ -178,13 +178,17 @@ namespace XAll.XSlide
             var slide = slidePart.Slide;
             if (slide == null) return;
 
-            // 顺序很重要：先换图（形状会被替换掉），再处理表格（复制行），最后扫文本。
+            var links = new HyperlinkContext(slidePart);
+
+            // 顺序很重要：先处理形状级链接/换图（形状会被替换掉），再处理表格（复制行），最后扫文本。
+            HyperlinkFiller.Fill(slide, resolver, links);
+            AttachmentFiller.Fill(slidePart, slide, resolver);
             PictureFiller.Fill(slidePart, slide, resolver);
-            TableFiller.Fill(slide, resolver);
+            TableFiller.Fill(slide, resolver, links);
 
             foreach (var paragraph in slide.Descendants<A.Paragraph>())
             {
-                TextFiller.Fill(paragraph, resolver);
+                TextFiller.Fill(paragraph, resolver, links);
             }
         }
 

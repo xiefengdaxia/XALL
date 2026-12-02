@@ -5,6 +5,12 @@
 
 实现思路参考 MiniWord：模板就是最终稿，只在 Open XML 包上做「XML 手术」，不重排版面，所以样式 100% 保留、速度在毫秒级。
 
+## 示例截图
+
+| 封面（文本 / 日期 / 图片） | 表格（按数据复制行） | 复制页（一条一页） |
+|---|---|---|
+| ![](docs/images/cover.png) | ![](docs/images/table.png) | ![](docs/images/repeat.png) |
+
 ## 安装
 
 ```bash

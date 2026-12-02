@@ -162,7 +162,7 @@ namespace XAll.XWord
             format = null;
 
             // 从右往左找冒号，避开 "http://..." 这类值本身带冒号的情况（键不会带冒号）。
-            var colon = key.LastIndexOf(':');
+            var colon = key.IndexOf(':');
             if (colon > 0 && colon < key.Length - 1)
             {
                 format = key.Substring(colon + 1);
