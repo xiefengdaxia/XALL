@@ -19,6 +19,17 @@
 
 ## 构建与测试
 
+**总入口（推荐）**：
+
+```powershell
+cd D:\develop\XALL
+dotnet build XALL.sln -v q
+```
+
+`XALL.sln` 用解决方案文件夹把四个库的 `src / tests / samples` 收在一起，共 9 个项目。
+
+单个库：
+
 ```powershell
 # XSlide
 cd D:\develop\XALL\XSlide
@@ -39,6 +50,12 @@ dotnet build XExcel.sln -v q
 cd D:\develop\XALL\XPdf
 dotnet build XPdf.sln -v q
 & "tests\XPdf.Tests\bin\Debug\net452\XPdf.Tests.exe"
+```
+
+XSlide 另外带一个示例，会生成可直接用 PowerPoint 打开的 pptx：
+
+```powershell
+& "XSlide\samples\XSlide.Samples\bin\Debug\net452\XSlide.Samples.exe"
 ```
 
 ## 版本说明

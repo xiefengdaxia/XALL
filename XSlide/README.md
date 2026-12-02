@@ -100,6 +100,21 @@ dotnet build XSlide.sln
 
 覆盖：跨 run 文本、嵌套键、格式化、POCO、表格行循环、空列表、图片替换、幻灯片复制、文件输出。
 
+## 示例：生成一个真正的 pptx
+
+`samples/templates/template.pptx` 是用 PowerPoint 做的真模板（4 页：封面 / 表格 / 图片 / 复制页），
+`samples/make-template.ps1` 是作者侧重做模板的脚本（需要本机装 PowerPoint，运行时不依赖 Office）。
+
+```powershell
+dotnet build XSlide.sln -v q
+& "samples\XSlide.Samples\bin\Debug\net452\XSlide.Samples.exe"
+```
+
+产物：`samples/output/report.pptx`，6 页（封面 + 表格 3 行 + 图片页 + 复制页 3 页），
+可直接用 PowerPoint 打开；`samples/output/preview/*.PNG` 是导出的预览图。
+
+> 单元测试里的模板是用 Open XML SDK 现场搭的最小包（只为断言结构），不是给 PowerPoint 打开的。
+
 ## License
 
 MIT
