@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net452;netstandard2.0</TargetFrameworks>
+    <LangVersion>7.3</LangVersion>
+    <AssemblyName>XExcel</AssemblyName>
+    <RootNamespace>XAll.XExcel</RootNamespace>
+    <Version>0.1.0</Version>
+    <Authors>XALL</Authors>
+    <PackageId>XExcel</PackageId>
+    <Description>.NET Excel (xlsx) template engine without COM/Interop. Tags: {{tag}}, nested keys, formats, row repeat, multi-sheet.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DocumentFormat.OpenXml" Version="3.5.1" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net452'">
+    <Reference Include="WindowsBase" />
+  </ItemGroup>
+
+</Project>

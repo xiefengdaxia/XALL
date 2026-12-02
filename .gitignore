@@ -1,0 +1,10 @@
+[Bb]in/
+[Oo]bj/
+.vs/
+TestResults/
+*.user
+*.suo
+*.userprefs
+
+# 示例生成物
+XSlide/samples/output/

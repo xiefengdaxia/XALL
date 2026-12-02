@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net452;netstandard2.0</TargetFrameworks>
+    <LangVersion>7.3</LangVersion>
+    <AssemblyName>XPdf</AssemblyName>
+    <RootNamespace>XAll.XPdf</RootNamespace>
+    <Version>0.1.0</Version>
+    <Authors>XALL</Authors>
+    <PackageId>XPdf</PackageId>
+    <Description>.NET PDF generator without third-party dependencies. A4 layout, tables, JPEG, Unicode via embedded TrueType.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
+  </PropertyGroup>
+
+</Project>
