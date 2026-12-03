@@ -373,7 +373,74 @@ namespace XSlide.Tests
             var names = Encoding.Unicode.GetString(bytes);
             Check.Contains(names, "Ole10Native", "缺少 Ole10Native 流");
             Check.Contains(names, "CompObj", "缺少 CompObj 流");
+            Check.True(IndexOf(bytes, Encoding.Unicode.GetBytes("note.zip")) >= 0,
+                "缺少 Unicode 文件名（资源管理器按这段提取文件）");
+
+            // 临时路径是「4 字节长度（含结尾 0）+ ANSI 字符串」，长度写错会导致提取出的文件尾部多字节。
+            var tempBytes = Encoding.Default.GetBytes(Path.Combine(Path.GetTempPath(), "note.zip"));
+            var expected = new List<byte>(new byte[] { 0, 0, 3, 0 });
+            expected.AddRange(BitConverter.GetBytes((uint)(tempBytes.Length + 1)));
+            expected.AddRange(tempBytes);
+            expected.Add(0);
+            expected.AddRange(BitConverter.GetBytes((uint)payload.Length));
+            Check.True(IndexOf(bytes, expected.ToArray()) >= 0, "临时路径长度前缀不正确");
+
             Check.NotContains(PptxReader.SlideText(output, 0), "{{", "残留模板标签");
+        }
+
+        private static int IndexOf(byte[] data, byte[] needle)
+        {
+            for (var i = 0; i + needle.Length <= data.Length; i++)
+            {
+                var match = true;
+                for (var j = 0; j < needle.Length; j++)
+                {
+                    if (data[i + j] != needle[j]) { match = false; break; }
+                }
+                if (match) return i;
+            }
+            return -1;
+        }
+
+        public static void SupportsCustomProgIdForCompoundDocument()
+        {
+            var template = PptxBuilder.Build(tree => PptxBuilder.Text(tree, 2, "{{Attach}}"));
+
+            var compound = new byte[1024];
+            compound[0] = 0xD0; compound[1] = 0xCF; compound[2] = 0x11; compound[3] = 0xE0;
+            compound[4] = 0xA1; compound[5] = 0xB1; compound[6] = 0x1A; compound[7] = 0xE1;
+
+            var output = SlideTemplate.Render(template, new Dictionary<string, object>
+            {
+                {
+                    "Attach", new XSlideAttachment(compound, "old.xls") { ProgId = "Excel.Sheet.8" }
+                }
+            });
+
+            var bytes = PptxReader.FirstAttachmentBytes(output, 0);
+            Check.Equal(compound.Length, bytes.Length, "复合文档应该原样嵌入");
+            Check.Equal((byte)0xD0, bytes[0], "复合文档签名被改掉了");
+            Check.Contains(PptxReader.SlideXml(output, 0), "progId=\"Excel.Sheet.8\"", "progId 没有写进幻灯片");
+        }
+
+        public static void RejectsCustomProgIdForZipFile()
+        {
+            var template = PptxBuilder.Build(tree => PptxBuilder.Text(tree, 2, "{{Attach}}"));
+
+            var thrown = false;
+            try
+            {
+                SlideTemplate.Render(template, new Dictionary<string, object>
+                {
+                    { "Attach", new XSlideAttachment(new byte[] { 0x50, 0x4B, 3, 4 }, "book.xlsx") { ProgId = "Excel.Sheet.12" } }
+                });
+            }
+            catch (NotSupportedException)
+            {
+                thrown = true;
+            }
+
+            Check.True(thrown, "zip 文件配自定义 ProgId 应该报错，而不是生成打不开的对象");
         }
     }
 }

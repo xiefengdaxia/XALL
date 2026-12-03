@@ -11,16 +11,24 @@ namespace XAll.XWord
     /// 段落文本填充：处理 Word 把 {{tag}} 拆到多个 &lt;w:r&gt;/&lt;w:t&gt; 的情况。
     /// 做法是每次重新拼出整段文字、只替换命中的那一段区间，
     /// 因此标签以外的 run（加粗、字号、颜色）完全不受影响。
+    /// 同一套「拼出整段再定点替换」的机制也用来展开段落内的 {{if}}…{{endif}}。
     /// </summary>
     internal static class TextFiller
     {
         private static readonly Regex TagRegex = new Regex(@"\{\{([^{}]+)\}\}", RegexOptions.Compiled);
 
+        private static readonly Regex IfStartRegex =
+            new Regex(@"\{\{\s*if\s+(.+?)\s*\}\}", RegexOptions.Compiled);
+
+        private static readonly Regex IfTokenRegex =
+            new Regex(@"\{\{\s*(if\b[^{}]*?|elseif\b[^{}]*?|else|endif)\s*\}\}", RegexOptions.Compiled);
+
         public static bool Fill(W.Paragraph paragraph, ValueResolver resolver)
         {
             if (paragraph == null || resolver == null) return false;
 
-            var changed = false;
+            var changed = FillConditions(paragraph, resolver);
+            var location = Describe(paragraph);
 
             // 每轮只换掉「当前第一个」标签，换完重新计算布局，
             // 这样同一个 run 里的多个标签、跨 run 的标签都不会错位。
@@ -35,13 +43,115 @@ namespace XAll.XWord
                 var match = TagRegex.Match(full);
                 if (!match.Success) break;
 
-                var value = resolver.ResolveTag(match.Groups[1].Value.Trim());
+                var value = resolver.ResolveTag(match.Groups[1].Value.Trim(), location);
                 if (!Replace(texts, offsets, match.Index, match.Index + match.Length, value)) break;
 
                 changed = true;
             }
 
             return changed;
+        }
+
+        /// <summary>展开段落内的 {{if x}}…{{elseif y}}…{{else}}…{{endif}}（支持嵌套）。</summary>
+        public static bool FillConditions(W.Paragraph paragraph, ValueResolver resolver)
+        {
+            var changed = false;
+
+            for (var guard = 0; guard < 200; guard++)
+            {
+                List<W.Text> texts;
+                List<int> offsets;
+                string full;
+                if (!Layout(paragraph, out texts, out offsets, out full)) return changed;
+
+                var start = IfStartRegex.Match(full);
+                if (!start.Success) return changed;
+
+                var depth = 1;
+                var segmentStart = start.Index + start.Length;
+                var segmentExpression = start.Groups[1].Value;
+                var segmentAlways = false;
+                var decided = false;
+                var chosenStart = -1;
+                var chosenLength = 0;
+                var end = -1;
+
+                var scan = segmentStart;
+                while (true)
+                {
+                    var token = IfTokenRegex.Match(full, scan);
+                    if (!token.Success) break;
+
+                    var kind = TokenKind(token.Groups[1].Value);
+                    var tokenEnd = token.Index + token.Length;
+
+                    if (kind == "if")
+                    {
+                        depth++;
+                        scan = tokenEnd;
+                        continue;
+                    }
+
+                    if (kind == "endif")
+                    {
+                        depth--;
+                        if (depth == 0)
+                        {
+                            if (!decided && (segmentAlways || ConditionEvaluator.Evaluate(segmentExpression, resolver)))
+                            {
+                                chosenStart = segmentStart;
+                                chosenLength = token.Index - segmentStart;
+                                decided = true;
+                            }
+                            end = tokenEnd;
+                            break;
+                        }
+                        scan = tokenEnd;
+                        continue;
+                    }
+
+                    if (depth == 1)
+                    {
+                        if (!decided && (segmentAlways || ConditionEvaluator.Evaluate(segmentExpression, resolver)))
+                        {
+                            chosenStart = segmentStart;
+                            chosenLength = token.Index - segmentStart;
+                            decided = true;
+                        }
+
+                        segmentStart = tokenEnd;
+                        if (kind == "else")
+                        {
+                            segmentExpression = null;
+                            segmentAlways = true;
+                        }
+                        else
+                        {
+                            segmentExpression = token.Groups[1].Value.Substring(6).Trim();
+                            segmentAlways = false;
+                        }
+                    }
+
+                    scan = tokenEnd;
+                }
+
+                if (end < 0) return changed;   // 没有配对的 {{endif}}，保持原样
+
+                var replacement = chosenStart < 0 ? string.Empty : full.Substring(chosenStart, chosenLength);
+                if (!Replace(texts, offsets, start.Index, end, replacement)) return changed;
+                changed = true;
+            }
+
+            return changed;
+        }
+
+        private static string TokenKind(string token)
+        {
+            token = (token ?? string.Empty).Trim();
+            if (token.StartsWith("elseif", StringComparison.OrdinalIgnoreCase)) return "elseif";
+            if (token.StartsWith("if", StringComparison.OrdinalIgnoreCase)) return "if";
+            if (token.StartsWith("endif", StringComparison.OrdinalIgnoreCase)) return "endif";
+            return "else";
         }
 
         /// <summary>取段落自身的 &lt;w:t&gt;（不含段落内文本框里的子段落）。</summary>
@@ -66,6 +176,53 @@ namespace XAll.XWord
             var sb = new StringBuilder();
             foreach (var text in OwnTexts(paragraph)) sb.Append(text.Text);
             return sb.ToString();
+        }
+
+        /// <summary>整段只剩一个值：保留第一个 run 的格式，清掉其余 run。</summary>
+        internal static void SetSingleRunText(W.Paragraph paragraph, string value)
+        {
+            var runs = new List<W.Run>(paragraph.Elements<W.Run>());
+            W.Run keep = null;
+
+            foreach (var run in runs)
+            {
+                if (keep == null && run.GetFirstChild<W.Text>() != null) keep = run;
+            }
+
+            foreach (var child in new List<OpenXmlElement>(paragraph.ChildElements))
+            {
+                if (child is W.ParagraphProperties) continue;
+                if (ReferenceEquals(child, keep)) continue;
+                child.Remove();
+            }
+
+            if (keep == null)
+            {
+                keep = new W.Run();
+                paragraph.Append(keep);
+            }
+
+            foreach (var extra in new List<OpenXmlElement>(keep.ChildElements))
+            {
+                if (extra is W.Text) continue;
+                if (extra is W.RunProperties) continue;
+                extra.Remove();
+            }
+
+            var text = keep.GetFirstChild<W.Text>();
+            if (text == null)
+            {
+                text = new W.Text();
+                keep.Append(text);
+            }
+            SetText(text, value);
+        }
+
+        private static string Describe(W.Paragraph paragraph)
+        {
+            var text = GetText(paragraph);
+            if (text.Length > 40) text = text.Substring(0, 40) + "…";
+            return "段落「" + text + "」";
         }
 
         private static bool Layout(W.Paragraph paragraph, out List<W.Text> texts, out List<int> offsets, out string full)

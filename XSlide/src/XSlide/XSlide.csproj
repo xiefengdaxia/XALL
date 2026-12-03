@@ -8,7 +8,8 @@
     <Version>0.1.0</Version>
     <Authors>XALL</Authors>
     <PackageId>XSlide</PackageId>
-    <Description>.NET PowerPoint (pptx) template engine without COM/Interop. Tags: {{tag}}, tables, pictures, slide repeat.</Description>
+    <Description>.NET PowerPoint (pptx) template engine without Office/COM. Fill {{tags}}, repeat table rows and whole slides, replace shapes with pictures, add hyperlinks and real OLE attachments, paginate long tables. net452 + netstandard2.0.</Description>
+    <PackageTags>pptx;powerpoint;template;office-free;openxml</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);1591</NoWarn>

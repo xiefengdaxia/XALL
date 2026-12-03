@@ -23,7 +23,8 @@ namespace XAll.XExcel
                 var text = CellText.TextOf(item);
                 if (text.IndexOf("{{", StringComparison.Ordinal) < 0) continue;
 
-                var replaced = CellFiller.ReplaceTags(text, resolver);
+                var replaced = InlineCondition.Apply(text, resolver);
+                replaced = CellFiller.ReplaceTags(replaced, resolver);
 
                 // 富文本 run 结构不好逐段替换，统一塌成一个纯文本节点。
                 foreach (var child in item.ChildElements.ToList()) child.Remove();

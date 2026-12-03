@@ -8,7 +8,8 @@
     <Version>0.1.0</Version>
     <Authors>XALL</Authors>
     <PackageId>XPdf</PackageId>
-    <Description>.NET PDF generator without third-party dependencies. A4 layout, tables, JPEG, Unicode via embedded TrueType.</Description>
+    <Description>.NET PDF generator and DOCX to PDF converter with no third-party dependencies. Tables, PNG/JPEG, bold/italic/color, headers/footers, Flate compression, TrueType subsetting for CJK. net452 + netstandard2.0.</Description>
+    <PackageTags>pdf;docx;pdf-generation;truetype;cjk;office-free</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);1591</NoWarn>
@@ -19,6 +20,7 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net452'">
+    <Reference Include="System.IO.Compression" />
     <Reference Include="WindowsBase" />
   </ItemGroup>
 

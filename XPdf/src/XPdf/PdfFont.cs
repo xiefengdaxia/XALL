@@ -17,10 +17,10 @@ namespace XAll.XPdf
         /// <summary>文本宽度（磅）。</summary>
         public abstract double Measure(string text, double size);
 
-        internal abstract int WriteFontObject(PdfObjectWriter writer);
+        internal abstract int WriteFontObject(PdfObjectWriter writer, bool compress);
     }
 
-    /// <summary>Helvetica（WinAnsi，只支持西文）。</summary>
+    /// <summary>Helvetica（WinAnsi，只支持西文）；可派生粗体/斜体变体。</summary>
     public sealed class StandardPdfFont : PdfFont
     {
         private static readonly double[] Widths =
@@ -32,6 +32,21 @@ namespace XAll.XPdf
             333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
             556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584
         };
+
+        private readonly string _baseFont;
+
+        public StandardPdfFont() : this(false, false) { }
+
+        public StandardPdfFont(bool bold, bool italic)
+        {
+            IsBold = bold;
+            IsItalic = italic;
+            _baseFont = "Helvetica" + (bold && italic ? "-BoldOblique" : bold ? "-Bold" : italic ? "-Oblique" : "");
+        }
+
+        public bool IsBold { get; private set; }
+
+        public bool IsItalic { get; private set; }
 
         public override string ResourceName
         {
@@ -61,9 +76,10 @@ namespace XAll.XPdf
             return total / 1000.0 * size;
         }
 
-        internal override int WriteFontObject(PdfObjectWriter writer)
+        internal override int WriteFontObject(PdfObjectWriter writer, bool compress)
         {
-            return writer.Add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+            return writer.Add("<< /Type /Font /Subtype /Type1 /BaseFont /" + _baseFont +
+                              " /Encoding /WinAnsiEncoding >>");
         }
 
         private static string Escape(char ch)
@@ -74,7 +90,7 @@ namespace XAll.XPdf
         }
     }
 
-    /// <summary>嵌入的 TrueType 字体：Identity-H 编码，支持中文；不做子集化。</summary>
+    /// <summary>嵌入的 TrueType 字体：Identity-H 编码，支持中文；默认做字形子集化。</summary>
     public sealed class TrueTypePdfFont : PdfFont
     {
         private readonly TtfData _ttf;
@@ -85,12 +101,16 @@ namespace XAll.XPdf
         {
             _ttf = ttf;
             _baseName = baseName;
+            Subset = true;
         }
 
         public override string ResourceName
         {
             get { return "F1"; }
         }
+
+        /// <summary>只嵌入用到的字形（默认 true）；关掉会整份字体嵌入，文件很大。</summary>
+        public bool Subset { get; set; }
 
         public static TrueTypePdfFont FromFile(string path)
         {
@@ -158,10 +178,25 @@ namespace XAll.XPdf
             return total / _ttf.UnitsPerEm * size;
         }
 
-        internal override int WriteFontObject(PdfObjectWriter writer)
+        internal override int WriteFontObject(PdfObjectWriter writer, bool compress)
         {
-            // 字体文件
-            var fontFileId = writer.AddStream(_ttf.Data, "/Length1 " + _ttf.Data.Length.ToString(CultureInfo.InvariantCulture));
+            // 字体文件（默认只保留用到的字形）。
+            var fontData = _ttf.Data;
+            if (Subset && _usedGlyphs.Count > 0)
+            {
+                try
+                {
+                    fontData = TtfSubsetter.Build(_ttf.Data, _usedGlyphs.Keys);
+                }
+                catch
+                {
+                    fontData = _ttf.Data;   // 子集化失败就退回整份嵌入，保证能出文件
+                }
+            }
+
+            var fontExtra = "/Length1 " + fontData.Length.ToString(CultureInfo.InvariantCulture);
+            if (compress) fontExtra += " /Filter /FlateDecode";
+            var fontFileId = writer.AddStream(compress ? PdfZlib.Compress(fontData) : fontData, fontExtra);
 
             // CIDToGIDMap：CID == GID 的恒等映射
             var maxGid = 0;
@@ -172,12 +207,13 @@ namespace XAll.XPdf
                 cidMap[g * 2] = (byte)(g >> 8);
                 cidMap[g * 2 + 1] = (byte)(g & 0xFF);
             }
-            var cidMapId = writer.AddStream(cidMap, null);
+            var cidExtra = compress ? " /Filter /FlateDecode" : null;
+            var cidMapId = writer.AddStream(compress ? PdfZlib.Compress(cidMap) : cidMap, cidExtra);
 
             // ToUnicode
             var toUnicode = BuildToUnicode();
             var toUnicodeBytes = Encoding.ASCII.GetBytes(toUnicode);
-            var toUnicodeId = writer.AddStream(toUnicodeBytes, null);
+            var toUnicodeId = writer.AddStream(compress ? PdfZlib.Compress(toUnicodeBytes) : toUnicodeBytes, cidExtra);
 
             // FontDescriptor
             var descriptor = new StringBuilder();

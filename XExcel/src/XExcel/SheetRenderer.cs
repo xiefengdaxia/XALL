@@ -9,26 +9,31 @@ using DocumentFormat.OpenXml.Spreadsheet;
 namespace XAll.XExcel
 {
     /// <summary>
-    /// 单个工作表处理：先展开行循环，再逐行填充单元格，最后修复合并单元格。
+    /// 单个工作表处理：先行级条件筛选，再展开行循环，逐行填充单元格，
+    /// 修复合并单元格，最后把 $= 公式区间落成实际行号。
     /// </summary>
     internal static class SheetRenderer
     {
-        public static void RenderAll(WorkbookPart workbookPart, ValueResolver resolver, SharedStringLookup sharedStrings)
+        public static void RenderAll(WorkbookPart workbookPart, ValueResolver resolver,
+            SharedStringLookup sharedStrings, NumberFormatRegistry formats)
         {
             foreach (var worksheetPart in workbookPart.WorksheetParts)
             {
-                RenderSheet(worksheetPart, resolver, sharedStrings);
+                RenderSheet(worksheetPart, resolver, sharedStrings, formats);
             }
         }
 
         private static void RenderSheet(WorksheetPart worksheetPart, ValueResolver resolver,
-            SharedStringLookup sharedStrings)
+            SharedStringLookup sharedStrings, NumberFormatRegistry formats)
         {
             var worksheet = worksheetPart.Worksheet;
             if (worksheet == null) return;
 
             var sheetData = worksheet.GetFirstChild<SheetData>();
             if (sheetData == null) return;
+
+            // 1) 行级 @if 先筛掉不需要的行（也会把行号压紧）。
+            RowConditionFiller.Fill(worksheet, resolver, sharedStrings);
 
             var merges = MergeHelper.Snapshot(worksheet);
             var expansions = new List<RowExpansion>();
@@ -48,19 +53,22 @@ namespace XAll.XExcel
                 List<object> items;
                 if (RowExpander.TryFindList(row, resolver, sharedStrings, out listKey, out items))
                 {
-                    for (var i = 0; i < items.Count; i++)
+                    if (items != null)
                     {
-                        var clone = (Row)row.CloneNode(true);
-                        clone.RowIndex = (uint)(sourceIndex + delta + i);
-                        Renumber(clone);
-                        sheetData.InsertBefore(clone, row);
-                        targets.Add(new KeyValuePair<Row, ValueResolver>(clone, resolver.With(listKey, items[i])));
+                        for (var i = 0; i < items.Count; i++)
+                        {
+                            var clone = (Row)row.CloneNode(true);
+                            clone.RowIndex = (uint)(sourceIndex + delta + i);
+                            Renumber(clone);
+                            sheetData.InsertBefore(clone, row);
+                            targets.Add(new KeyValuePair<Row, ValueResolver>(clone, resolver.With(listKey, items[i])));
+                        }
                     }
 
-                    // 模板行用完即删；空列表就什么都不留。
+                    // 模板行用完即删；空列表 / null 集合就什么都不留。
                     row.Remove();
-                    expansions.Add(new RowExpansion(sourceIndex, items.Count));
-                    delta += items.Count - 1;
+                    expansions.Add(new RowExpansion(sourceIndex, items == null ? 0 : items.Count));
+                    delta += (items == null ? 0 : items.Count) - 1;
                 }
                 else
                 {
@@ -76,10 +84,11 @@ namespace XAll.XExcel
 
             foreach (var target in targets)
             {
-                CellFiller.FillRow(target.Key, target.Value, sharedStrings);
+                CellFiller.FillRow(target.Key, target.Value, sharedStrings, formats);
             }
 
             MergeHelper.Rewrite(worksheet, merges, expansions);
+            FormulaFiller.Fill(worksheet, expansions, sharedStrings);
         }
 
         /// <summary>行号变了，单元格引用（A1）也要跟着改，否则 Excel 会修复文件。</summary>

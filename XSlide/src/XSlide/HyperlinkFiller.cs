@@ -54,7 +54,11 @@ namespace XAll.XSlide
             var run = new A.Run();
             if (properties != null) run.Append(properties);
             run.Append(new A.Text(text ?? string.Empty));
-            paragraph.Append(run);
+
+            // a:p 的子元素顺序是 pPr → r/br/fld → endParaRPr，新 run 必须插在 endParaRPr 前面。
+            var endProperties = paragraph.GetFirstChild<A.EndParagraphRunProperties>();
+            if (endProperties != null) paragraph.InsertBefore(run, endProperties);
+            else paragraph.Append(run);
         }
 
         private static void AddClick(P.Shape shape, string relationshipId, string tooltip)

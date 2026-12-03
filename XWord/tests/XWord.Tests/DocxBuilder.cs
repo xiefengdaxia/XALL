@@ -239,6 +239,76 @@ namespace XWord.Tests
             }
         }
 
+        public static int AnchorCount(byte[] docx)
+        {
+            using (var stream = new MemoryStream(docx))
+            using (var document = WordprocessingDocument.Open(stream, false))
+            {
+                return document.MainDocumentPart.Document
+                    .Descendants<DocumentFormat.OpenXml.Drawing.Wordprocessing.Anchor>().Count();
+            }
+        }
+
+        public static List<string> ColorValues(byte[] docx)
+        {
+            var result = new List<string>();
+            using (var stream = new MemoryStream(docx))
+            using (var document = WordprocessingDocument.Open(stream, false))
+            {
+                foreach (var color in document.MainDocumentPart.Document.Descendants<W.Color>())
+                {
+                    result.Add(color.Val == null ? null : color.Val.Value);
+                }
+            }
+            return result;
+        }
+
+        public static List<string> ShadingFills(byte[] docx)
+        {
+            var result = new List<string>();
+            using (var stream = new MemoryStream(docx))
+            using (var document = WordprocessingDocument.Open(stream, false))
+            {
+                foreach (var shading in document.MainDocumentPart.Document.Descendants<W.Shading>())
+                {
+                    result.Add(shading.Fill == null ? null : shading.Fill.Value);
+                }
+            }
+            return result;
+        }
+
+        public static int HyperlinkCount(byte[] docx)
+        {
+            using (var stream = new MemoryStream(docx))
+            using (var document = WordprocessingDocument.Open(stream, false))
+            {
+                return document.MainDocumentPart.Document.Descendants<W.Hyperlink>().Count();
+            }
+        }
+
+        public static List<string> HyperlinkTargets(byte[] docx)
+        {
+            var result = new List<string>();
+            using (var stream = new MemoryStream(docx))
+            using (var document = WordprocessingDocument.Open(stream, false))
+            {
+                foreach (var link in document.MainDocumentPart.HyperlinkRelationships)
+                {
+                    result.Add(link.Uri == null ? null : link.Uri.ToString());
+                }
+            }
+            return result;
+        }
+
+        public static int ParagraphCount(byte[] docx)
+        {
+            using (var stream = new MemoryStream(docx))
+            using (var document = WordprocessingDocument.Open(stream, false))
+            {
+                return document.MainDocumentPart.Document.Body.Descendants<W.Paragraph>().Count();
+            }
+        }
+
         public static List<byte[]> Images(byte[] docx)
         {
             var result = new List<byte[]>();

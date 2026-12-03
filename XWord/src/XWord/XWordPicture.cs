@@ -21,6 +21,9 @@ namespace XAll.XWord
         /// <summary>可选：显示高度（EMU）。0 表示用默认 1.5 英寸。</summary>
         public long HeightEmu { get; set; }
 
+        /// <summary>浮动图片（文字环绕）而不是嵌入式图片。</summary>
+        public bool IsFloating { get; set; }
+
         public XWordPicture() { }
         public XWordPicture(string path) { Path = path; }
         public XWordPicture(byte[] bytes) { Bytes = bytes; }

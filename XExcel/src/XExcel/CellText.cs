@@ -38,6 +38,113 @@ namespace XAll.XExcel
             return value.Text;
         }
 
+        /// <summary>
+        /// 按值类型写单元格：数字/日期/布尔写成真正的单元格值（可参与 SUM、日期计算），
+        /// 只有字符串或无法映射的格式才退回 InlineString。
+        /// </summary>
+        public static void WriteValue(Cell cell, object value, string format, string key,
+            NumberFormatRegistry formats, uint? currentStyle)
+        {
+            if (cell == null) return;
+
+            if (value == null)
+            {
+                Write(cell, string.Empty);
+                return;
+            }
+
+            var text = value as string;
+            if (text != null)
+            {
+                Write(cell, text);
+                return;
+            }
+
+            if (TagFormat.IsCollection(value))
+                throw new TemplateValueNotSupportedException(key, value.GetType());
+
+            if (value is bool)
+            {
+                Clear(cell);
+                cell.DataType = CellValues.Boolean;
+                cell.CellValue = new CellValue(((bool)value) ? "1" : "0");
+                return;
+            }
+
+            string number;
+            string code;
+            if (TryNumber(value, out number, out code, format))
+            {
+                if (!string.IsNullOrEmpty(format) && code == null)
+                {
+                    // 格式串不是已知的数字/日期格式（例如自定义文本），保持文本输出。
+                    Write(cell, TagFormat.Format(value, format));
+                    return;
+                }
+
+                Clear(cell);
+                cell.CellValue = new CellValue(number);
+
+                if (!string.IsNullOrEmpty(code) && !string.Equals(code, "General", StringComparison.Ordinal)
+                    && formats != null)
+                {
+                    var id = formats.GetFormatId(code);
+                    cell.StyleIndex = formats.GetStyleIndex(currentStyle ?? 0U, id);
+                }
+                return;
+            }
+
+            Write(cell, TagFormat.Format(value, format));
+        }
+
+        private static bool TryNumber(object value, out string number, out string code, string format)
+        {
+            number = null;
+            code = null;
+
+            if (value is DateTime)
+            {
+                number = ((DateTime)value).ToOADate().ToString("G15", CultureInfo.InvariantCulture);
+                code = ExcelFormatMapping.ForDate(format);
+                return true;
+            }
+
+            if (value is DateTimeOffset)
+            {
+                number = ((DateTimeOffset)value).DateTime.ToOADate().ToString("G15", CultureInfo.InvariantCulture);
+                code = ExcelFormatMapping.ForDate(format);
+                return true;
+            }
+
+            if (value is decimal)
+            {
+                number = ((decimal)value).ToString(CultureInfo.InvariantCulture);
+                code = ExcelFormatMapping.ForNumber(format);
+                return true;
+            }
+
+            double parsed;
+            if (value is double || value is float || value is int || value is long || value is short ||
+                value is byte || value is uint || value is ulong || value is ushort || value is sbyte)
+            {
+                parsed = Convert.ToDouble(value, CultureInfo.InvariantCulture);
+                number = parsed.ToString("G15", CultureInfo.InvariantCulture);
+                code = ExcelFormatMapping.ForNumber(format);
+                return true;
+            }
+
+            return false;
+        }
+
+        private static void Clear(Cell cell)
+        {
+            foreach (var child in cell.ChildElements.ToList())
+            {
+                if (child is CellValue || child is InlineString) child.Remove();
+            }
+            cell.DataType = null;
+        }
+
         public static void Write(Cell cell, string value)
         {
             value = value ?? string.Empty;

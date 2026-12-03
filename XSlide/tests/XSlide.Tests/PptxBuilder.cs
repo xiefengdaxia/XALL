@@ -143,6 +143,15 @@ namespace XSlide.Tests
             }
         }
 
+        public static string SlideXml(byte[] pptx, int index)
+        {
+            using (var stream = new MemoryStream(pptx))
+            using (var document = PresentationDocument.Open(stream, false))
+            {
+                return OrderedSlides(document)[index].Slide.OuterXml;
+            }
+        }
+
         public static List<string[]> TableCells(byte[] pptx, int slideIndex)
         {
             using (var stream = new MemoryStream(pptx))

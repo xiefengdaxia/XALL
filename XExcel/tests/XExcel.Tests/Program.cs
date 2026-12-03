@@ -27,6 +27,15 @@ namespace XExcel.Tests
             tests.Add(new KeyValuePair<string, Action>("合并单元格：空列表删除模板行时一并清理", MergeTests.DropsMergeWhenTemplateRowIsRemoved));
             tests.Add(new KeyValuePair<string, Action>("文件：SaveAsByTemplate", FileTests.SavesToFile));
             tests.Add(new KeyValuePair<string, Action>("输出：通过 OpenXML 校验", ValidityTests.OutputPassesOpenXmlValidation));
+            tests.Add(new KeyValuePair<string, Action>("类型：数字/日期/布尔按类型写入", TypedValueTests.WritesNumbersDatesAndBooleans));
+            tests.Add(new KeyValuePair<string, Action>("类型：数字参与公式与 SUM", TypedValueTests.NumbersParticipateInFormula));
+            tests.Add(new KeyValuePair<string, Action>("条件：@if/@else/@endif 行筛选", ConditionRowTests.FiltersRowsByIf));
+            tests.Add(new KeyValuePair<string, Action>("条件：单元格内 {{if}} 展开", ConditionRowTests.ExpandsInlineIfInCell));
+            tests.Add(new KeyValuePair<string, Action>("健壮性：null 集合等同空集合", RobustnessTests.NullListBehavesLikeEmptyList));
+            tests.Add(new KeyValuePair<string, Action>("健壮性：ThrowOnMissingKey", RobustnessTests.ThrowsOnMissingKeyWhenAsked));
+            tests.Add(new KeyValuePair<string, Action>("健壮性：非标量值报错", RobustnessTests.NonScalarValueThrows));
+            tests.Add(new KeyValuePair<string, Action>("列表：嵌套路径列表键", NestedListTests.SupportsNestedListPath));
+            tests.Add(new KeyValuePair<string, Action>("流：Stream 重载", StreamTests.RendersFromAndToStreams));
 
             var failed = 0;
             foreach (var test in tests)
@@ -41,6 +50,7 @@ namespace XExcel.Tests
                     failed++;
                     Console.WriteLine("[FAIL] " + test.Key);
                     Console.WriteLine("       " + ex.GetType().Name + ": " + ex.Message);
+                    Console.WriteLine("       " + ex.StackTrace);
                 }
             }
 

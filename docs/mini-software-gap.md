@@ -11,6 +11,32 @@
 
 ---
 
+## 0. 实施状态（2026-12-03 更新）
+
+§7.1「必须补」已全部落地，并有回归用例：
+
+| ID | 状态 | 落地位置 |
+|---|---|---|
+| M1 XWord 条件 | ✅ | `XWord/src/ConditionFiller.cs`、`ConditionEvaluator.cs`、`TextFiller.FillConditions` |
+| M2 XExcel 数字/日期类型 | ✅ | `XExcel/src/CellText.WriteValue`、`NumberFormats.cs` |
+| M3 XWord 表格行内图片 | ✅ | `XWord/src/TableFiller.FillRow` + `PictureFiller.FillRow` |
+| M4 缺失键策略 | ✅ | 两个库的 `RenderOptions.ThrowOnMissingKey` + `TemplateKeyMissingException` |
+| M5 Stream 重载 | ✅ | `WordTemplate` / `ExcelTemplate` 的 `Render(Stream…)` + `SaveAsByTemplateAsync` |
+| M6 冒号解析 | ✅ | 两个 `TagFormat.Split` 取第一个冒号 |
+| M7 中文表头键 | ✅ | `TableFiller` / `RowExpander` 改为任意非空键 + `.` |
+| M8 null/空集合 | ✅ | 两库都统一为「删除模板行」 |
+| M9 非标量防护 | ✅ | `TagFormat.IsCollection` + `TemplateValueNotSupportedException` |
+
+§7.2 中已顺手完成：V-01（XExcel 条件行 + 单元格内条件）、V-03（`$=` 公式区间）、
+V-08（彩色文字）、V-09（超链接）、V-10（浮动图片）、V-11（标量列表/嵌套路径）、
+V-12（文件异步）、V-13（PNG）、V-14（Flate 压缩）、V-15（字体子集化）、
+V-16（粗体/斜体/颜色/下划线）、V-18（页眉页脚）、V-20（图片等比缩放）。
+
+仍未做：V-02（XExcel 单元格图片）、V-04/V-05（分组/纵向合并）、V-06（动态 Sheet）、
+V-07（Word `foreach` 嵌套列表）、V-17（PDF 链接/书签）、V-19（PDF 表格样式）。
+
+---
+
 ## 1. 摘要（先看这里）
 
 1. **三者定位不同，不能按同一维度比**：MiniExcel 是通用 xlsx/CSV 读写 + 模板；MiniWord 是 docx 模板；**MiniPdf 是 Office→PDF 转换器**（xlsx/docx/pptx → PDF），不是 PDF 排版库。XPdf 与 MiniPdf 不是竞品。

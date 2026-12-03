@@ -26,7 +26,13 @@ namespace XPdf.Tests
                 new KeyValuePair<string, Action>("表格：表头 + 数据行", Tables),
                 new KeyValuePair<string, Action>("图片：JPEG 嵌入", Images),
                 new KeyValuePair<string, Action>("中文：嵌入 TrueType（Identity-H）", Chinese),
-                new KeyValuePair<string, Action>("Word 模板：docx → pdf", DocxToPdfWorks)
+                new KeyValuePair<string, Action>("Word 模板：docx → pdf", DocxToPdfWorks),
+                new KeyValuePair<string, Action>("图片：PNG 解码与 FlateDecode", PngWorks),
+                new KeyValuePair<string, Action>("压缩：内容流与字体流 FlateDecode", CompressionWorks),
+                new KeyValuePair<string, Action>("样式：粗体 / 斜体 / 颜色 / 下划线", StylesWork),
+                new KeyValuePair<string, Action>("页眉页脚：{page} / {pages} 占位", HeaderFooterWorks),
+                new KeyValuePair<string, Action>("图片：Contain / Cover 等比缩放", ImageFitWorks),
+                new KeyValuePair<string, Action>("字体：TrueType 子集化", SubsetWorks)
             };
 
             var failed = 0;
@@ -143,7 +149,7 @@ namespace XPdf.Tests
         private static void DocxToPdfWorks()
         {
             var docx = BuildDocx("Quarterly Report");
-            var pdf = DocxToPdf.Convert(docx, new StandardPdfFont());
+            var pdf = DocxToPdf.Convert(docx, new StandardPdfFont(), PdfDocument.A4Width, PdfDocument.A4Height, false);
             var text = Ascii(pdf);
 
             Check.Contains(text, "%PDF-1.4", "缺少 PDF 头");
@@ -153,7 +159,7 @@ namespace XPdf.Tests
             var simhei = @"C:\Windows\Fonts\simhei.ttf";
             if (File.Exists(simhei))
             {
-                var chinese = DocxToPdf.Convert(BuildDocx("季度报告"), TrueTypePdfFont.FromFile(simhei));
+                var chinese = DocxToPdf.Convert(BuildDocx("季度报告"), TrueTypePdfFont.FromFile(simhei), PdfDocument.A4Width, PdfDocument.A4Height, false);
                 var chineseText = Ascii(chinese);
                 Check.Contains(chineseText, "/FontFile2", "中文转换没有嵌入字体");
                 Check.Contains(chineseText, "/Identity-H", "中文转换没有使用 Identity-H");
@@ -175,8 +181,128 @@ namespace XPdf.Tests
             return stream.ToArray();
         }
 
-        private static byte[] CreateJpeg()
+        private static void PngWorks()
         {
+            var png = CreatePng();
+            var doc = new PdfDocument();
+            doc.Compress = true;
+            doc.Paragraph("PNG below:", 11);
+            doc.Image(png, 64, 64, PdfImageFit.Contain);
+
+            var bytes = doc.ToArray();
+            var text = Ascii(bytes);
+
+            Check.Contains(text, "/FlateDecode", "PNG 没有用 FlateDecode");
+            Check.Contains(text, "/Width 8", "PNG 宽度没有写进图片字典");
+            Check.True(!text.Contains("/DCTDecode"), "PNG 不应使用 DCTDecode");
+            Check.Contains(text, "/XObject", "页面资源里没有图片");
+        }
+
+        private static void CompressionWorks()
+        {
+            var plain = new PdfDocument();
+            plain.Paragraph(new string('A', 4000), 11);
+            var plainBytes = plain.ToArray();
+
+            var compressed = new PdfDocument();
+            compressed.Compress = true;
+            compressed.Paragraph(new string('A', 4000), 11);
+            var compressedBytes = compressed.ToArray();
+
+            Check.True(compressedBytes.Length < plainBytes.Length / 2, "压缩后体积没有明显变小");
+            Check.Contains(Ascii(compressedBytes), "/Filter /FlateDecode", "内容流没有 FlateDecode");
+        }
+
+        private static void StylesWork()
+        {
+            var doc = new PdfDocument();
+            doc.Paragraph("Bold", 12, new PdfTextStyle(true));
+            doc.Paragraph("Italic", 12, new PdfTextStyle(false, true, 0xCC0000));
+            doc.Paragraph("Under", 12, new PdfTextStyle { Underline = true });
+
+            var text = Ascii(doc.ToArray());
+            Check.Contains(text, "/BaseFont /Helvetica-Bold", "粗体没有切换字体");
+            Check.Contains(text, "/BaseFont /Helvetica-Oblique", "斜体没有切换字体");
+            Check.Contains(text, "0.8 0 0 rg", "颜色没有写入内容流");
+            Check.Contains(text, " l S", "下划线没有画线");
+        }
+
+        private static void HeaderFooterWorks()
+        {
+            var doc = new PdfDocument();
+            doc.HeaderLeft = "CONFIDENTIAL";
+            doc.FooterLeft = "XALL";
+            doc.FooterRight = "Page {page} / {pages}";
+            doc.Paragraph("第一页", 11);
+            doc.AddPage();
+            doc.Paragraph("第二页", 11);
+
+            var text = Ascii(doc.ToArray());
+            Check.True(Count(text, "(CONFIDENTIAL)") == 2, "页眉没有每页输出");
+            Check.True(Count(text, "(XALL)") == 2, "页脚左侧没有每页输出");
+            Check.Contains(text, "(Page 2 / 2)", "{page}/{pages} 没有替换");
+        }
+
+        private static void ImageFitWorks()
+        {
+            var jpeg = CreateJpeg();   // 8 x 8
+            var doc = new PdfDocument();
+            doc.Image(jpeg, 100, 50, PdfImageFit.Contain);
+
+            var text = Ascii(doc.ToArray());
+            // Contain：50 x 50，居中放在 100 x 50 的框里。
+            Check.Contains(text, "50 0 0 50", "Contain 没有保持等比");
+        }
+
+        private static void SubsetWorks()
+        {
+            var path = @"C:\Windows\Fonts\simhei.ttf";
+            if (!File.Exists(path)) throw new Exception("本机没有 simhei.ttf，跳过");
+
+            var full = new PdfDocument();
+            var fullFont = TrueTypePdfFont.FromFile(path);
+            fullFont.Subset = false;
+            full.Font = fullFont;
+            full.Paragraph("子集化测试：季度经营报告。", 12);
+            var fullBytes = full.ToArray();
+
+            var subset = new PdfDocument();
+            subset.Font = TrueTypePdfFont.FromFile(path);
+            subset.Paragraph("子集化测试：季度经营报告。", 12);
+            var subsetBytes = subset.ToArray();
+
+            Check.Contains(Ascii(subsetBytes), "/FontFile2", "子集字体没有嵌入");
+            Check.True(subsetBytes.Length < fullBytes.Length / 3,
+                "子集化没有明显缩小（完整 " + fullBytes.Length + "，子集 " + subsetBytes.Length + "）");
+        }
+
+        private static int Count(string text, string value)
+        {
+            var count = 0;
+            var index = 0;
+            while ((index = text.IndexOf(value, index, StringComparison.Ordinal)) >= 0)
+            {
+                count++;
+                index += value.Length;
+            }
+            return count;
+        }
+
+        private static byte[] CreatePng()
+        {
+            using (var bitmap = new Bitmap(8, 8))
+            using (var stream = new MemoryStream())
+            {
+                using (var graphics = Graphics.FromImage(bitmap))
+                {
+                    graphics.Clear(System.Drawing.Color.OrangeRed);
+                }
+                bitmap.Save(stream, ImageFormat.Png);
+                return stream.ToArray();
+            }
+        }
+
+        private static byte[] CreateJpeg()        {
             using (var bitmap = new Bitmap(8, 8))
             using (var stream = new MemoryStream())
             {

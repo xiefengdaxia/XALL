@@ -106,11 +106,17 @@ namespace XAll.XSlide
             var list = raw as IEnumerable;
             var nextSlideId = SlideCloner.MaxSlideId(presentationPart) + 1;
 
+            // 复制页要紧跟在模板页后面，删掉模板页后就落在原位。
+            var anchor = FindSlideId(presentationPart, templatePart);
+
             if (list != null)
             {
                 foreach (var item in list)
                 {
-                    var clone = SlideCloner.Clone(presentationPart, templatePart, ref nextSlideId);
+                    var clone = SlideCloner.Clone(presentationPart, templatePart, ref nextSlideId, anchor);
+                    var cloneId = FindSlideId(presentationPart, clone);
+                    if (cloneId != null) anchor = cloneId;
+
                     FillSlide(clone, resolver.With(options.ItemKey, item));
                 }
             }

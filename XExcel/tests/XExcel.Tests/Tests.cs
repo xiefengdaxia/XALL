@@ -138,9 +138,18 @@ namespace XExcel.Tests
 
             var sheet = XlsxReader.Sheet(output, 0);
 
-            Check.Equal("1,234.50", sheet.Text("A1"), "N2 格式没有生效");
-            Check.Equal("2026/12/02", sheet.Text("A2"), "日期格式没有生效");
+            var amount = sheet.Cell("A1");
+            Check.Equal("1234.5", amount.Text, "金额的数值不对");
+            Check.True(amount.IsNumber, "N2 金额应该写成数值单元格（可参与 SUM）");
+            Check.Equal("#,##0.00", amount.NumberFormatCode, "N2 没有映射成 Excel 数字格式");
+
+            var date = sheet.Cell("A2");
+            Check.True(date.IsNumber, "日期应该写成数值单元格（Excel 日期序列）");
+            Check.Equal("yyyy/mm/dd", date.NumberFormatCode, "日期格式没有映射");
+            Check.Equal(new DateTime(2026, 12, 2).ToOADate(), double.Parse(date.Text), "日期序列值不对");
+
             Check.Equal("单价 9.9 元", sheet.Text("A3"), "标签夹在文本中间时格式没有生效");
+            Check.True(sheet.Cell("A3").Inline, "混合文本应该保持文本单元格");
         }
     }
 

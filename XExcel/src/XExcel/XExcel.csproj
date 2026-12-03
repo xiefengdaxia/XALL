@@ -8,7 +8,8 @@
     <Version>0.1.0</Version>
     <Authors>XALL</Authors>
     <PackageId>XExcel</PackageId>
-    <Description>.NET Excel (xlsx) template engine without COM/Interop. Tags: {{tag}}, nested keys, formats, row repeat, multi-sheet.</Description>
+    <Description>.NET Excel (xlsx) template engine without Office/COM. Row loops, typed numbers/dates (SUM-able), cell and row conditions, $= formula ranges, merged cells, multi-sheet. net452 + netstandard2.0.</Description>
+    <PackageTags>xlsx;excel;template;row-loop;formula;office-free;openxml</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);1591</NoWarn>

@@ -22,11 +22,13 @@ namespace XExcel.Tests
             {
                 var workbookPart = document.WorkbookPart;
                 var strings = SharedStrings(workbookPart);
+                var styles = ReadStyles(workbookPart);
 
                 foreach (var sheet in workbookPart.Workbook.Sheets.Elements<Sheet>())
                 {
                     var worksheetPart = (WorksheetPart)workbookPart.GetPartById(sheet.Id.Value);
-                    result.Add(ReadSheet(worksheetPart.Worksheet, sheet.Name == null ? null : sheet.Name.Value, strings));
+                    result.Add(ReadSheet(worksheetPart.Worksheet, sheet.Name == null ? null : sheet.Name.Value,
+                        strings, styles));
                 }
             }
 
@@ -65,7 +67,35 @@ namespace XExcel.Tests
             return result;
         }
 
-        private static SheetInfo ReadSheet(Worksheet worksheet, string name, List<string> strings)
+        /// <summary>cellXfs 的 numFmtId 列表 + 自定义 numFmt 代码表。</summary>
+        private static StyleInfo ReadStyles(WorkbookPart workbookPart)
+        {
+            var info = new StyleInfo();
+            var part = workbookPart.WorkbookStylesPart;
+            if (part == null || part.Stylesheet == null) return info;
+
+            var numbering = part.Stylesheet.GetFirstChild<NumberingFormats>();
+            if (numbering != null)
+            {
+                foreach (var format in numbering.Elements<NumberingFormat>())
+                {
+                    if (format.NumberFormatId != null && format.FormatCode != null)
+                        info.Codes[format.NumberFormatId.Value] = format.FormatCode.Value;
+                }
+            }
+
+            var xfs = part.Stylesheet.GetFirstChild<CellFormats>();
+            if (xfs != null)
+            {
+                foreach (var xf in xfs.Elements<CellFormat>())
+                {
+                    info.Formats.Add(xf.NumberFormatId == null ? 0U : xf.NumberFormatId.Value);
+                }
+            }
+            return info;
+        }
+
+        private static SheetInfo ReadSheet(Worksheet worksheet, string name, List<string> strings, StyleInfo styles)
         {
             var info = new SheetInfo { Name = name };
 
@@ -82,12 +112,20 @@ namespace XExcel.Tests
 
                     foreach (var cell in row.Elements<Cell>())
                     {
+                        var styleIndex = cell.StyleIndex == null ? (uint?)null : cell.StyleIndex.Value;
+                        var numberFormatId = styles.FormatId(styleIndex);
+
                         rowInfo.Cells.Add(new CellInfo
                         {
                             Reference = cell.CellReference == null ? null : cell.CellReference.Value,
                             Text = CellText(cell, strings),
-                            StyleIndex = cell.StyleIndex == null ? (uint?)null : cell.StyleIndex.Value,
-                            Inline = cell.DataType != null && cell.DataType.Value == CellValues.InlineString
+                            StyleIndex = styleIndex,
+                            NumberFormatId = numberFormatId,
+                            NumberFormatCode = styles.Code(numberFormatId),
+                            Inline = cell.DataType != null && cell.DataType.Value == CellValues.InlineString,
+                            IsBoolean = cell.DataType != null && cell.DataType.Value == CellValues.Boolean,
+                            IsNumber = cell.DataType == null && cell.CellValue != null,
+                            Formula = cell.CellFormula == null ? null : cell.CellFormula.Text
                         });
                     }
 
@@ -134,6 +172,33 @@ namespace XExcel.Tests
             var builder = new StringBuilder();
             foreach (var text in element.Descendants<Text>()) builder.Append(text.Text ?? string.Empty);
             return builder.ToString();
+        }
+    }
+
+    internal sealed class StyleInfo
+    {
+        public readonly List<uint> Formats = new List<uint>();
+        public readonly Dictionary<uint, string> Codes = new Dictionary<uint, string>();
+
+        public uint FormatId(uint? styleIndex)
+        {
+            if (styleIndex == null || styleIndex.Value >= Formats.Count) return 0;
+            return Formats[(int)styleIndex.Value];
+        }
+
+        public string Code(uint numberFormatId)
+        {
+            string code;
+            if (Codes.TryGetValue(numberFormatId, out code)) return code;
+
+            // 内置格式只列出测试会用到的几个。
+            switch (numberFormatId)
+            {
+                case 0: return "General";
+                case 14: return "m/d/yyyy";
+                case 2: return "0.00";
+                default: return "#" + numberFormatId.ToString(CultureInfo.InvariantCulture);
+            }
         }
     }
 
@@ -194,6 +259,13 @@ namespace XExcel.Tests
         public string Reference;
         public string Text;
         public uint? StyleIndex;
+        public uint NumberFormatId;
+        public string NumberFormatCode;
         public bool Inline;
+        public bool IsNumber;
+        public bool IsBoolean;
+        public string Formula;
     }
 }
+
+

@@ -8,7 +8,8 @@
     <Version>0.1.0</Version>
     <Authors>XALL</Authors>
     <PackageId>XWord</PackageId>
-    <Description>.NET Word (docx) template engine without COM/Interop. Tags: {{tag}}, nested keys, formats, table rows, pictures, headers/footers.</Description>
+    <Description>.NET Word (docx) template engine without Office/COM. {{tags}}, conditions ({{if}} / @if), scalar and table list loops, per-row pictures, colored text, hyperlinks, headers/footers, Stream APIs. net452 + netstandard2.0.</Description>
+    <PackageTags>docx;word;template;conditions;report;office-free;openxml</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);1591</NoWarn>

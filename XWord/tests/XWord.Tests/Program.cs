@@ -24,6 +24,20 @@ namespace XWord.Tests
             tests.Add(new KeyValuePair<string, Action>("页眉页脚：文本填充", HeaderFooterTests.FillsHeaderAndFooter));
             tests.Add(new KeyValuePair<string, Action>("文件：SaveAsByTemplate", FileTests.SavesToFile));
             tests.Add(new KeyValuePair<string, Action>("校验：输出可通过 Open XML schema 校验", ValidationTests.RendersValidDocument));
+            tests.Add(new KeyValuePair<string, Action>("条件：段落内 {{if}}/{{elseif}}/{{else}}", ConditionTests.InlineIfElse));
+            tests.Add(new KeyValuePair<string, Action>("条件：跨段落 @if/@endif", ConditionTests.BlockIfAcrossParagraphs));
+            tests.Add(new KeyValuePair<string, Action>("条件：表格行内按行作用域判断", ConditionTests.ConditionInsideTableRowUsesRowScope));
+            tests.Add(new KeyValuePair<string, Action>("列表：标量列表重复段落", ListTests.RepeatsParagraphForScalarList));
+            tests.Add(new KeyValuePair<string, Action>("列表：标量列表重复表格行", ListTests.RepeatsTableRowForScalarList));
+            tests.Add(new KeyValuePair<string, Action>("列表：嵌套路径列表键", ListTests.SupportsNestedListPath));
+            tests.Add(new KeyValuePair<string, Action>("健壮性：null 集合等同空集合", RobustnessTests.NullListBehavesLikeEmptyList));
+            tests.Add(new KeyValuePair<string, Action>("健壮性：ThrowOnMissingKey", RobustnessTests.ThrowsOnMissingKeyWhenAsked));
+            tests.Add(new KeyValuePair<string, Action>("健壮性：非标量值报错", RobustnessTests.NonScalarValueThrowsInsteadOfTypeName));
+            tests.Add(new KeyValuePair<string, Action>("图片：表格行内逐行图片", RichTextTests.TableRowImages));
+            tests.Add(new KeyValuePair<string, Action>("图片：浮动图片", RichTextTests.FloatingPicture));
+            tests.Add(new KeyValuePair<string, Action>("富文本：彩色文字 + 超链接", RichTextTests.ColorTextAndHyperlink));
+            tests.Add(new KeyValuePair<string, Action>("富文本：表格单元格里的彩色文字", RichTextTests.ColorTextInsideTableCell));
+            tests.Add(new KeyValuePair<string, Action>("流：Stream 重载", StreamTests.RendersFromAndToStreams));
 
             var failed = 0;
             foreach (var test in tests)

@@ -30,6 +30,8 @@ namespace XSlide.Tests
             tests.Add(new KeyValuePair<string, Action>("链接：文本 / 形状 / 表格单元格", HyperlinkTests.LinksTextShapeAndTableCell));
             tests.Add(new KeyValuePair<string, Action>("链接：无效 URL 保留文字", HyperlinkTests.KeepsTextWhenUrlInvalid));
             tests.Add(new KeyValuePair<string, Action>("附件：内嵌 OLE 包", AttachmentTests.EmbedsPackage));
+            tests.Add(new KeyValuePair<string, Action>("附件：自定义 ProgId（原样嵌入复合文档）", AttachmentTests.SupportsCustomProgIdForCompoundDocument));
+            tests.Add(new KeyValuePair<string, Action>("附件：zip 文件不允许自定义 ProgId", AttachmentTests.RejectsCustomProgIdForZipFile));
 
             var failed = 0;
             foreach (var test in tests)

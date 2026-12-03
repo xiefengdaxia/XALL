@@ -8,3 +8,6 @@ TestResults/
 
 # 示例生成物
 **/samples/output/
+
+# 截图脚本的中间产物
+**/docs/images/preview/

@@ -59,9 +59,28 @@ namespace XAll.XSlide
             }
 
             var fileName = string.IsNullOrEmpty(attachment.FileName) ? "attachment.bin" : attachment.FileName;
+            var payload = attachment.GetBytes();
+            var progId = string.IsNullOrEmpty(attachment.ProgId) ? "Package" : attachment.ProgId;
+
+            byte[] objectBytes;
+            if (attachment.IsPackage)
+            {
+                objectBytes = OlePackage.Build(payload, fileName, attachment.Path);
+            }
+            else
+            {
+                // 自定义 ProgID 要求输入本身就是 OLE 复合文档（.xls/.doc/.msg…）。
+                if (!attachment.IsCompoundDocument(payload))
+                {
+                    throw new NotSupportedException(
+                        "ProgId=" + progId + " 需要输入是 OLE 复合文档（例如 .xls/.doc），" +
+                        "当前文件不是；zip 格式（.xlsx/.docx/.pptx）请使用默认的 ProgId=Package。");
+                }
+                objectBytes = payload;
+            }
 
             var olePart = slidePart.AddNewPart<EmbeddedObjectPart>("application/vnd.openxmlformats-officedocument.oleObject");
-            using (var stream = new MemoryStream(OlePackage.Build(attachment.GetBytes(), fileName, attachment.Path)))
+            using (var stream = new MemoryStream(objectBytes))
             {
                 olePart.FeedData(stream);
             }
@@ -75,18 +94,19 @@ namespace XAll.XSlide
 
             var oleId = slidePart.GetIdOfPart(olePart);
             var iconId = slidePart.GetIdOfPart(iconPart);
-            var xml = BuildXml(NextShapeId(slide), x, y, cx, cy, oleId, iconId, fileName);
+            var xml = BuildXml(NextShapeId(slide), x, y, cx, cy, oleId, iconId, fileName, progId);
             var frame = new P.GraphicFrame(xml);
 
             if (shape.Parent != null) shape.Parent.ReplaceChild(frame, shape);
         }
 
         private static string BuildXml(uint id, long x, long y, long cx, long cy,
-            string oleId, string iconId, string label)
+            string oleId, string iconId, string label, string progId)
         {
             var name = Escape(label);
             var oleChoice = "<p:oleObj name=\"" + name + "\" showAsIcon=\"1\" r:id=\"" + oleId +
-                            "\" imgW=\"" + cx + "\" imgH=\"" + cy + "\" progId=\"Package\"><p:embed/></p:oleObj>";
+                            "\" imgW=\"" + cx + "\" imgH=\"" + cy + "\" progId=\"" + Escape(progId) +
+                            "\"><p:embed/></p:oleObj>";
 
             var picture = "<p:pic><p:nvPicPr><p:cNvPr id=\"0\" name=\"\"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>" +
                           "<p:blipFill><a:blip r:embed=\"" + iconId + "\"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>" +
@@ -95,7 +115,8 @@ namespace XAll.XSlide
                           "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:pic>";
 
             var oleFallback = "<p:oleObj name=\"" + name + "\" showAsIcon=\"1\" r:id=\"" + oleId +
-                              "\" imgW=\"" + cx + "\" imgH=\"" + cy + "\" progId=\"Package\"><p:embed/>" +
+                              "\" imgW=\"" + cx + "\" imgH=\"" + cy + "\" progId=\"" + Escape(progId) +
+                              "\"><p:embed/>" +
                               picture + "</p:oleObj>";
 
             var sb = new StringBuilder();
