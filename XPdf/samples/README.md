@@ -1,5 +1,7 @@
 # XPdf 示例：两条 PDF 生成链路
 
+**[English](README.en.md)** | 简体中文
+
 同一个示例里演示两种用法：**Word 模板 → docx → PDF**，以及**直接用 `PdfDocument` 排版**。
 
 ![docx → pdf](../docs/images/report.png)

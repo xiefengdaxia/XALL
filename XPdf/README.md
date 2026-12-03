@@ -1,5 +1,7 @@
 # XPdf
 
+**[English](README.en.md)** | 简体中文
+
 > **Word 模板 → PDF**：先用 [XWord](../XWord/) 把数据填进 docx 模板，再交给 XPdf 排版成 PDF。
 > 不调用 Office、不依赖 iText/PDFSharp，PDF 对象、图片解码与字体子集化全部自己实现。
 

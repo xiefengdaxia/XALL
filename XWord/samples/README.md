@@ -1,5 +1,7 @@
 # XWord 示例：项目服务验收报告
 
+**[English](README.en.md)** | 简体中文
+
 一份 3 页的商务验收报告，从模板到成品全部由代码生成，不依赖 Office。
 
 ![封面](../docs/images/report.png)

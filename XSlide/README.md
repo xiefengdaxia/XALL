@@ -1,5 +1,7 @@
 # XSlide
 
+**[English](README.en.md)** | 简体中文
+
 > .NET 的 PowerPoint（pptx）模板引擎，**不依赖 Office / COM / Interop**，可在 Windows / Linux / Mac 上跑。
 > 目标框架：`net452`（.NET Framework 4.5.2）与 `netstandard2.0`。
 

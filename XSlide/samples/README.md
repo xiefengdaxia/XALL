@@ -1,5 +1,7 @@
 # XSlide 示例：2026 年度经营分析汇报
 
+**[English](README.en.md)** | 简体中文
+
 用一份真实版式的 7 页 PPT 模板，生成 10 页汇报，覆盖 XSlide 的全部能力。
 
 ![封面](../docs/images/cover.png)
