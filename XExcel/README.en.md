@@ -104,7 +104,7 @@ The sample is a "Q1 2026 Sales & Expense Ledger": three worksheets, merged title
 
 ![Operations dashboard](docs/images/dashboard.png)
 
-Full scenario, worksheet structure and syntax checklist: [`samples/README.md`](samples/README.md) (Chinese).
+Full scenario, worksheet structure and syntax checklist: [`samples/README.en.md`](samples/README.en.md).
 
 ## Known limitations
 

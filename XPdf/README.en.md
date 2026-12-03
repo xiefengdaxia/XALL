@@ -98,7 +98,7 @@ Output: `samples/output/template.docx`, `report.docx`, `report.pdf` (Word templa
 
 ![Direct typesetting](docs/images/direct.png)
 
-Full scenario, both paths and the output list: [`samples/README.md`](samples/README.md) (Chinese).
+Full scenario, both paths and the output list: [`samples/README.en.md`](samples/README.en.md).
 
 > Measured: embedding all of simhei costs about 9.7 MB; with subsetting the same report is about 100 KB.
 

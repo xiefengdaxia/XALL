@@ -100,7 +100,7 @@ The sample is a 3-page "Project Service Acceptance Report" exercising every feat
 
 ![Photos and signature](docs/images/photos.png)
 
-Full scenario, page structure and syntax checklist: [`samples/README.md`](samples/README.md) (Chinese).
+Full scenario, page structure and syntax checklist: [`samples/README.en.md`](samples/README.en.md).
 
 ## Known limitations
 

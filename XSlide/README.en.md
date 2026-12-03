@@ -185,7 +185,7 @@ Windows file-type icons) and opens directly in PowerPoint.
 
 ![Attachment slide](docs/images/attachment.png)
 
-Full scenario, slide-by-slide structure and syntax checklist: [`samples/README.md`](samples/README.md) (Chinese).
+Full scenario, slide-by-slide structure and syntax checklist: [`samples/README.en.md`](samples/README.en.md).
 
 > The templates used by unit tests are minimal packages assembled with the Open XML SDK (structure assertions only); they are not meant to be opened in PowerPoint.
 
